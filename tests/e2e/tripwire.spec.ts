@@ -8,6 +8,7 @@ import {
   badgeText,
   clickToolbar,
   expect,
+  openMore,
   panel,
   stubTrackers,
   test,
@@ -665,6 +666,149 @@ test.describe('motion rules', () => {
     const final = await panel(page).numeral.textContent();
     await page.waitForTimeout(400);
     expect(await panel(page).numeral.textContent()).toBe(final); // no count-up replayed
+  });
+});
+
+// [Ember, 6 Dec 2026] One switch for the panel's three views: main, More and report.
+test.describe('more view', () => {
+  /** The class of the element holding focus inside the panel. */
+  const focused = (page: Page): Promise<string> =>
+    page.evaluate(
+      () => document.querySelector('tripwire-root')?.shadowRoot?.activeElement?.className ?? '',
+    );
+
+  test('More opens over the first view and Back returns focus to the More button', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.dialog).toHaveAttribute('data-view', 'main');
+    await expect(p.root.locator('.more-view')).toBeHidden();
+    await openMore(page);
+    await expect(p.dialog).toHaveAttribute('data-view', 'more');
+    await expect(p.numeral).toBeHidden();
+    await expect(p.rows.first()).toBeHidden();
+    await expect(p.root.locator('.footer')).toBeHidden();
+    await expect(p.sheet).toBeHidden();
+    expect(await focused(page)).toContain('more-back');
+    await expect(p.root.locator('.seg [data-tab="page"]')).toHaveAttribute('aria-selected', 'true');
+    await p.root.locator('.more-back').click();
+    await expect(p.dialog).toHaveAttribute('data-view', 'main');
+    await expect(p.root.locator('.more-view')).toBeHidden();
+    await expect(p.rows).toHaveCount(3);
+    expect(await focused(page)).toContain('more-btn');
+  });
+
+  test('the two tabs switch by click and by arrow key', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const root = panel(page).root;
+    await openMore(page);
+    const pageTab = root.locator('.seg [data-tab="page"]');
+    const settingsTab = root.locator('.seg [data-tab="settings"]');
+    await settingsTab.click();
+    await expect(settingsTab).toHaveAttribute('aria-selected', 'true');
+    await expect(pageTab).toHaveAttribute('aria-selected', 'false');
+    await expect(root.locator('.more-body[data-tab="settings"]')).toBeVisible();
+    await expect(root.locator('.more-body[data-tab="page"]')).toBeHidden();
+    await page.keyboard.press('ArrowLeft');
+    await expect(pageTab).toHaveAttribute('aria-selected', 'true');
+    await expect(pageTab).toBeFocused();
+    await expect(root.locator('.more-body[data-tab="page"]')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(settingsTab).toHaveAttribute('aria-selected', 'true');
+    await expect(settingsTab).toBeFocused();
+    // Opening More again always starts on "This page".
+    await root.locator('.more-back').click();
+    await openMore(page);
+    await expect(pageTab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('Esc goes back one view, then closes the panel', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await openMore(page);
+    await page.keyboard.press('Escape');
+    await expect(p.dialog).toHaveAttribute('data-view', 'main');
+    expect(await focused(page)).toContain('more-btn');
+    await p.reportButton.click();
+    await expect(p.dialog).toHaveAttribute('data-view', 'report');
+    await page.keyboard.press('Escape');
+    await expect(p.dialog).toHaveAttribute('data-view', 'main');
+    await expect(p.root).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(p.root).toHaveCount(0);
+  });
+
+  test('the report still opens and closes through the same switch', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await p.reportButton.click();
+    await expect(p.sheet).toBeVisible();
+    await expect(p.root.locator('.more-view')).toBeHidden();
+    await expect(p.numeral).toBeHidden();
+    await expect(p.root.locator('.footer')).toBeHidden();
+    expect(await focused(page)).toContain('back');
+    await p.root.locator('.back').click();
+    await expect(p.sheet).toBeHidden();
+    await expect(p.numeral).toBeVisible();
+    await expect(p.rows).toHaveCount(3);
+    expect(await focused(page)).toContain('report');
+  });
+
+  test('reduced motion: the view change is a fade, with no transform', async ({ page, worker }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    // Slowed twenty times, so the 150 ms fade is still running when it is read.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Animation.enable');
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
+    const running = (sel: string): Promise<string[][]> =>
+      page.evaluate((s) => {
+        const el = document.querySelector('tripwire-root')?.shadowRoot?.querySelector(s);
+        if (!el) throw new Error(`missing ${s}`);
+        return el
+          .getAnimations()
+          .map((a) => (a.effect as KeyframeEffect).getKeyframes())
+          .map((frames) => [
+            ...new Set(
+              frames.flatMap((f) =>
+                Object.keys(f).filter(
+                  (k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k),
+                ),
+              ),
+            ),
+          ]);
+      }, sel);
+    await openMore(page);
+    expect(await running('.more-view')).toEqual([['opacity']]);
+    await panel(page).root.locator('.more-back').click();
+    expect(await running('.scroll')).toEqual([['opacity']]);
+    await expect(panel(page).root.locator('.seg .thumb')).toHaveCSS('transition-duration', '0s');
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
+  });
+
+  test('rule 8: Back and the two tabs are 44 pt targets', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    expect(await hitBox(page, 'tripwire-root', '.more-btn'), '.more-btn').toBeGreaterThanOrEqual(
+      42,
+    );
+    await openMore(page);
+    for (const sel of ['.more-back', '.seg [data-tab="page"]', '.seg [data-tab="settings"]']) {
+      expect(await hitBox(page, 'tripwire-root', sel), sel).toBeGreaterThanOrEqual(42);
+    }
   });
 });
 

@@ -152,3 +152,14 @@ export async function waitForFinal(page: Page): Promise<void> {
   await expect(p.live).toHaveText(/^Scan complete/, { timeout: 30_000 });
   await page.waitForTimeout(1800);
 }
+
+/** [Ember, 6 Dec 2026] Opens the More view; with a section's `data-sec`, opens that one. */
+export async function openMore(page: Page, sec?: string): Promise<void> {
+  const root = page.locator('tripwire-root');
+  await root.locator('.more-btn').click();
+  await expect(root.locator('.more-view')).toBeVisible();
+  if (sec === undefined) return;
+  const section = root.locator(`details[data-sec="${sec}"]`);
+  if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open)))
+    await section.locator('summary').click();
+}

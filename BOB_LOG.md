@@ -327,3 +327,10 @@ npm run typecheck  → clean
 npm test           → 291 passed
 npm run e2e        → 84 passed
 ```
+
+## Session 6: the remaster (from 6 Dec 2026), written by Claude (Ember), not Bob
+
+*Tripwire becomes the buyer's second opinion on any website: a verdict, up to six answers, and everything else one press away under More.*
+
+- **Step 1, the view switch** (`ui/panel.ts`): the panel's three views (main, More, report) now turn on one `data-view` attribute and CSS, in place of hiding each part by hand. More opens with a two-part control, "This page" and "Settings"; Esc goes back one view, then closes; Reduce Motion gets a plain fade.
+- Proof, 6 Dec: lint and typecheck clean; `playwright -g "more view|report"` 9 passed (6 new), and the motion-rule and interaction tests still pass (13).

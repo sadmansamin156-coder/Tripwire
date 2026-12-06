@@ -5,6 +5,8 @@
 // rows keyed by finding id (so Granite's results update rows in place), every state
 // (scanning, partial, results, none, offline, error), springs, reduced motion and
 // transparency, keyboard and screen-reader support.
+// [Ember, 6 Dec 2026] One view switch (main, More, report) through data-view on the
+// panel, so the remaster's later steps have somewhere to put things.
 import { keepAttached } from './keepAlive.js';
 import { guardTookKey } from './guard.js';
 import type { Finding, TrustBand } from '../types.js';
@@ -417,6 +419,41 @@ ${REPORT_CSS}
 .card + .group { margin-top: 8px; }
 .card .ch-note { font-size: var(--tw-size-meta); }
 
+/* [Ember, 6 Dec 2026] One switch for the panel's three views. The panel carries
+   data-view; each view's parts are shown by CSS, so nothing is hidden one by one. */
+.panel[data-view='main'] > :is(.sheet, .more-view),
+.panel[data-view='report'] > :is(.score, .stats, .scroll, .footer, .more-view),
+.panel[data-view='more'] > :is(.score, .stats, .scroll, .footer, .sheet) { display: none; }
+
+/* The More view: pushed over the first view, as the report sheet is. */
+.more-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.more-body { flex: 1; min-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 14px; }
+/* Segmented control (apple-web-ui, after options.css): a 32px capsule track, 2px
+   padding, the thumb concentric inside it (16 - 2 = 14) and gliding on the chrome
+   curve. Each tab's target is extended to 44px (rule 8); the 10px above keeps it
+   clear of Back's own 44px target. */
+.seg {
+  position: relative; flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 32px; margin: 10px 16px 14px; padding: 2px; border-radius: 16px; background: var(--tw-fill);
+}
+.seg .thumb {
+  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 2);
+  border-radius: 14px; background: var(--tw-fill-2);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.1), 0 3px 8px rgba(0, 0, 0, 0.12);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform 340ms var(--tw-ease-out);
+}
+.seg button {
+  position: relative; z-index: 1; min-width: 0; height: 28px; padding: 0 10px;
+  border: 0; border-radius: 14px; background: none; color: var(--tw-label); cursor: pointer;
+  font: inherit; font-weight: 500; white-space: nowrap;
+  transition: opacity 150ms var(--tw-ease-out);
+}
+.seg button::after { content: ''; position: absolute; inset: -8px 0; }
+.seg button[aria-selected='true'] { font-weight: 600; }
+.seg button:active { opacity: 0.5; transition-duration: 0ms; }
+.seg button:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: -2px; }
+
 /* The report sheet replaces the panel's body while it is open. */
 .sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sheet-head { display: flex; align-items: center; gap: 12px; padding: 6px 16px 10px; }
@@ -657,6 +694,7 @@ ${REPORT_CSS}
   .rescan.done .g-check, .ok-mark { animation: none; stroke-dashoffset: 0; }
   .report.arrive, .report.arrive .g-line, .ch-stat dd.roll, .slots.rolling .reel { animation: none; }
   .report.arrive .g-line { stroke-dasharray: none; }
+  .seg .thumb { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -697,7 +735,7 @@ const NOTICE = `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria
 </svg>`;
 
 const PANEL_HTML = `
-<div class="panel enter" role="dialog" aria-label="Tripwire findings" tabindex="-1">
+<div class="panel enter" data-view="main" role="dialog" aria-label="Tripwire findings" tabindex="-1">
   <button class="pill" type="button" hidden>${MARK}<span class="p-score"></span><span class="p-dot"></span><span class="p-band"></span></button>
   <div class="header">
     ${MARK}
@@ -755,7 +793,7 @@ const PANEL_HTML = `
     <h3 class="sect site-h" id="tw-site-h" hidden>This site over time</h3>
     <div class="card site-chart" role="group" aria-labelledby="tw-site-h" hidden></div>
   </div>
-  <div class="sheet" hidden>
+  <div class="sheet">
     <div class="sheet-head">
       <button class="text-btn back" type="button">Back</button>
       <span class="sheet-title">Report draft</span>
@@ -770,9 +808,23 @@ const PANEL_HTML = `
       <button class="tinted save" type="button">Save report</button>
     </div>
   </div>
+  <div class="more-view">
+    <div class="sheet-head">
+      <button class="text-btn more-back" type="button">Back</button>
+      <span class="sheet-title">More</span>
+    </div>
+    <div class="seg" role="tablist" aria-label="More">
+      <span class="thumb" aria-hidden="true"></span>
+      <button role="tab" id="tw-tab-page" aria-controls="tw-pane-page" aria-selected="true" data-tab="page" type="button">This page</button>
+      <button role="tab" id="tw-tab-settings" aria-controls="tw-pane-settings" aria-selected="false" data-tab="settings" tabindex="-1" type="button">Settings</button>
+    </div>
+    <div class="more-body" id="tw-pane-page" data-tab="page" role="tabpanel" aria-labelledby="tw-tab-page"></div>
+    <div class="more-body" id="tw-pane-settings" data-tab="settings" role="tabpanel" aria-labelledby="tw-tab-settings" hidden></div>
+  </div>
   <div class="footer">
     <span class="credit">Checked by IBM Granite</span>
     <span class="actions">
+      <button class="text-btn more-btn" type="button">More</button>
       <button class="text-btn report" type="button" hidden><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path class="g-doc" d="M4.5 1.75h4.75l2.75 2.75v9.75H4.5z"/><path class="g-doc" d="M9.25 1.75V4.5H12"/><path class="g-line" d="M6.5 8h3.5M6.5 10.75h3.5"/></svg>Report</button>
       <button class="text-btn rescan" type="button"><svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><g class="g-arrow"><path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89"/><path d="M9.5 4.1h2.4V1.7"/></g><path class="g-check" pathLength="1" d="M4 8.4l2.6 2.6L12 5.4"/></svg>Rescan</button>
     </span>
@@ -833,6 +885,10 @@ interface Refs {
   reportBtn: HTMLButtonElement;
   sheet: HTMLElement;
   sheetStatus: HTMLElement;
+  moreView: HTMLElement;
+  moreBtn: HTMLButtonElement;
+  moreBack: HTMLButtonElement;
+  seg: HTMLElement;
   rescanBtn: HTMLButtonElement;
   doc: HTMLElement;
   copy: HTMLButtonElement;
@@ -841,7 +897,14 @@ interface Refs {
   live: HTMLElement;
 }
 
+/** [Ember, 6 Dec 2026] The panel's three views; `data-view` on .panel, CSS does the rest. */
+type View = 'main' | 'more' | 'report';
+type MoreTab = 'page' | 'settings';
+
 let refs: Refs | null = null;
+let currentView: View = 'main';
+/** The control that opened More, so Back hands focus to it again. */
+let moreOpener: HTMLElement | null = null;
 let callbacks: PanelCallbacks | null = null;
 let returnFocus: Element | null = null;
 const rows = new Map<string, HTMLButtonElement>();
@@ -958,10 +1021,20 @@ function onPanelKey(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
-    callbacks?.close();
+    // [Ember, 6 Dec 2026] Esc goes back one view; on the first view it closes.
+    if (currentView === 'more') closeMore();
+    else if (currentView === 'report') callbacks?.reportBack();
+    else callbacks?.close();
     return;
   }
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const tab = (e.target as Element).closest<HTMLElement>('.seg [role="tab"]');
+    if (!tab) return;
+    e.preventDefault();
+    selectTab(e.key === 'ArrowLeft' ? 'page' : 'settings', true);
+    return;
+  }
+  if (currentView !== 'main' || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
   const items = focusables();
   if (items.length === 0) return;
   const active = refs ? (refs.panel.getRootNode() as ShadowRoot).activeElement : null;
@@ -1090,6 +1163,10 @@ export function mountPanel(
     reportBtn: q(shadow, '.report') as HTMLButtonElement,
     sheet: q(shadow, '.sheet'),
     sheetStatus: q(shadow, '.sheet-status'),
+    moreView: q(shadow, '.more-view'),
+    moreBtn: q(shadow, '.more-btn') as HTMLButtonElement,
+    moreBack: q(shadow, '.more-back') as HTMLButtonElement,
+    seg: q(shadow, '.seg'),
     rescanBtn: q(shadow, '.rescan') as HTMLButtonElement,
     doc: q(shadow, '.doc'),
     copy: q(shadow, '.copy') as HTMLButtonElement,
@@ -1127,6 +1204,16 @@ export function mountPanel(
   refs.copy.addEventListener('click', () => callbacks?.reportCopy());
   refs.save.addEventListener('click', () => callbacks?.reportSave());
   q(shadow, '.back').addEventListener('click', () => callbacks?.reportBack());
+  refs.moreBtn.addEventListener('click', () => {
+    openMore();
+  });
+  refs.moreBack.addEventListener('click', closeMore);
+  refs.seg.addEventListener('click', (e) => {
+    const tab = (e.target as Element).closest<HTMLElement>('[role="tab"]');
+    if (tab) selectTab(tab.dataset.tab === 'settings' ? 'settings' : 'page', false);
+  });
+  currentView = 'main';
+  moreOpener = null;
   refs.panel.addEventListener('keydown', onPanelKey);
   refs.scroll.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('keydown', onDocumentKey, true);
@@ -1493,7 +1580,7 @@ export function renderScanning(): void {
   renderDefuse(0, false);
   renderSafety([], []);
   renderCharts(null);
-  closeReport();
+  setView('main');
   announced = '';
   refs.reportBtn.hidden = true;
   swapText(refs.credit, 'Checked by IBM Granite', false);
@@ -1982,16 +2069,69 @@ export function setReviewStep(id: string, step: number, count: number): void {
   if (row) row.textContent = count > 1 ? `${String(step)} of ${String(count)}` : 'Shown';
 }
 
+// ── Views (Ember, 6 Dec 2026) ───────────────────────────────────────────────
+
+function setView(next: View): void {
+  currentView = next;
+  if (refs) refs.panel.dataset.view = next;
+}
+
+/** A view arriving: through the blur the report sheet has always used; under Reduce
+ *  Motion a plain 150 ms fade, with no transform. */
+function viewIn(el: HTMLElement, ms: number): void {
+  if (reducedMotion()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+  else el.animate(BLUR_IN, { duration: ms, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+}
+
+function selectTab(tab: MoreTab, focus: boolean): void {
+  if (!refs) return;
+  refs.seg.style.setProperty('--i', tab === 'page' ? '0' : '1');
+  for (const btn of refs.seg.querySelectorAll<HTMLElement>('[role="tab"]')) {
+    const on = btn.dataset.tab === tab;
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;
+    if (on && focus) btn.focus({ preventScroll: true });
+  }
+  for (const body of refs.moreView.querySelectorAll<HTMLElement>('.more-body'))
+    body.hidden = body.dataset.tab !== tab;
+}
+
+/** Opens More on "This page"; with a section's `data-sec`, opens and shows that one. */
+export function openMore(section?: string): void {
+  if (!refs) return;
+  const r = refs;
+  if (currentView !== 'more') {
+    const active = (r.panel.getRootNode() as ShadowRoot).activeElement;
+    moreOpener = active instanceof HTMLElement && active !== r.panel ? active : r.moreBtn;
+    setView('more');
+    viewIn(r.moreView, 240);
+  }
+  selectTab('page', false);
+  r.moreBack.focus({ preventScroll: true });
+  if (section === undefined) return;
+  const sec = r.moreView.querySelector<HTMLDetailsElement>(
+    `details[data-sec="${CSS.escape(section)}"]`,
+  );
+  if (!sec) return;
+  sec.open = true;
+  sec.scrollIntoView({ block: 'start' });
+}
+
+/** Back to the first view; focus returns to the control that opened More. */
+export function closeMore(): void {
+  if (!refs || currentView !== 'more') return;
+  setView('main');
+  viewIn(refs.scroll, 220);
+  (moreOpener?.isConnected ? moreOpener : refs.moreBtn).focus({ preventScroll: true });
+  moreOpener = null;
+}
+
 /** [Ember, 1 Dec 2026] The report sheet: it replaces the body; Back returns. */
 export function renderReport(view: ReportView): void {
   if (!refs) return;
   const r = refs;
-  const opening = r.sheet.hidden;
-  r.sheet.hidden = false;
-  r.score.hidden = true;
-  r.stats.hidden = true;
-  r.scroll.hidden = true;
-  r.footer.hidden = true;
+  const opening = currentView !== 'report';
+  setView('report');
   const writing = view.phase === 'writing';
   r.doc.classList.toggle('writing', writing);
   if (writing) r.doc.textContent = 'IBM Granite is writing the summary…';
@@ -2013,29 +2153,24 @@ export function renderReport(view: ReportView): void {
         ? 'Summary written by IBM Granite from the facts below. Read it before you send it.'
         : 'Granite was not available, so the summary was written on this device.');
   if (opening) {
-    if (!reducedMotion())
-      r.sheet.animate(BLUR_IN, { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    viewIn(r.sheet, 240);
     q(r.sheet, '.back').focus({ preventScroll: true });
   }
 }
 
 /** Back to the findings. */
 export function closeReport(): void {
-  if (!refs || refs.sheet.hidden) return;
+  if (!refs || currentView !== 'report') return;
   const r = refs;
-  r.sheet.hidden = true;
-  r.score.hidden = false;
-  r.stats.hidden = chartHtml.get(r.stats) === undefined || chartHtml.get(r.stats) === '';
-  r.scroll.hidden = false;
-  r.footer.hidden = false;
-  if (!reducedMotion())
-    r.scroll.animate(BLUR_IN, { duration: 220, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+  setView('main');
+  viewIn(r.scroll, 220);
   r.reportBtn.focus({ preventScroll: true });
 }
 
 /** [Ember, 1 Dec 2026] A block or error page: nothing to check, so no score. */
 export function renderBlocked(): void {
   if (!refs) return;
+  setView('main');
   setRescan('idle');
   clearTimers();
   for (const row of rows.values()) row.remove();
@@ -2432,6 +2567,7 @@ export function renderResults(view: PanelView): void {
 
 export function renderError(): void {
   if (!refs) return;
+  setView('main');
   setRescan('idle');
   clearTimers();
   for (const row of rows.values()) row.remove();

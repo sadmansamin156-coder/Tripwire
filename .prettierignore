@@ -1,0 +1,5 @@
+extension/dist/
+node_modules/
+proxy/dist/
+*.env
+.env

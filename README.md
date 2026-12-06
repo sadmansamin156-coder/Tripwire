@@ -1,0 +1,154 @@
+# Tripwire
+
+A Chrome extension that catches manipulative shopping-site design ("dark patterns") live on the page, with **IBM Granite** judging every suspect and explaining it in one plain sentence.
+
+Built for the IBM AI Builders Challenge. See **How IBM Bob built Tripwire** below.
+
+![Tripwire on the Demo Shop's product page](docs/screens/light-product.png)
+
+## What it does
+
+Click the Tripwire button on any page. A small panel slides in at once, the page is checked on your device, and each trick it finds is outlined in place with a numbered marker. The panel lists every finding in one line with a confidence level, and gives the site a **Trust Score** out of 100.
+
+| Finding | What it catches | How Tripwire proves it |
+|---|---|---|
+| Countdown pressure | A timer that restarts when you reload, a deadline that never moves, or one that ran out yesterday and is back today | Reads the timer on two checks and compares it with the clock; remembers deadlines across visits |
+| Pressure tactic | "Only 2 left", "30 people are viewing this" | The number changes on reload with no purchase, or says the same on several different days |
+| Hidden fee | Service or processing fees that appear only at checkout | Compares the checkout with the price shown earlier |
+| Hard to cancel | A cancel link made small and faint next to a big "Keep" button | Measures relative size and text contrast |
+| Guilt-trip wording | "No thanks, I'd rather pay full price" | Granite judges the wording |
+| Pre-ticked box | Insurance or newsletters ticked for you | Reads the box's default state |
+| Price catch | A "From $12" perfume whose $12 is the deodorant; "3 for $12" when one is $3.99; a price only after a mail-in rebate; "$0*" with the plan in a footnote | Does the arithmetic on the page's own prices and variants |
+
+**Deal maths.** Offers are not tricks, but their real cost is often hidden. Tripwire lists every offer on the page and works it out: "Buy 2, get 1 free" on a $24 candle is "Take 3, pay $48.00: $16.00 each, 33% off. Buy 2 or fewer and nothing comes free." It reads buy-X-get-Y, BOGO, B2G1, second-item-half-price, "3 for $10", "20% off 3 or more", spend thresholds, teaser prices ("$9.99 a month for 3 months, then $19.99": $209.88 over the first year) and free trials. Deal maths never changes the Trust Score.
+
+**Trackers.** Tripwire also lists who is watching: session-recording tools that can replay your clicks and typing (Hotjar, Microsoft Clarity, FullStory and others), advertising pixels (Meta, TikTok, Google Ads, Criteo and others), analytics and tag managers. It reads only what the page has already loaded, on your device, and notes when they loaded while a cookie banner was still waiting for your answer. Trackers never change the Trust Score: tracking is common and often lawful, so Tripwire states what loaded rather than passing judgement.
+
+**Reject means reject?** When the shopper presses Reject (or "Essential only", "Decline") on a cookie banner while the panel is open, Tripwire watches for eight seconds and lists every advertising, analytics or session-recording service the page contacts afterwards, with how long after the click. Google Consent Mode pings that declare the refusal are not counted. Tripwire never clicks anything itself, and it states what loaded, not whether it was allowed.
+
+**Review check.** No tool can prove a single review fake, so Tripwire reports what it can measure: a headline rating that its own star breakdown does not add up to, a review count the breakdown does not reach, word-for-word copies under different names, many reviews dated the same day, reviews sorted best-first by default, and reviews that say the product was given free. Each row takes the shopper to the reviews it is about, one per click ("1 of 2", "2 of 2"). Never scored.
+
+**Proof over days.** Tripwire remembers a page's countdowns and stock claims on your computer only (Settings can switch this off and forget it). A countdown whose deadline ran out on an earlier visit and is back with a new one is proven; "Only 2 left" on several different days is noted.
+
+**Report.** One button turns the findings into a report the shopper can send to a consumer body (FTC in the US, Citizens Advice or the ICO in the UK). IBM Granite writes the opening paragraph from the measured facts only, never the page address; the site, page, time, every measurement and a screenshot are added on the device. The shopper copies or saves it and sends it themselves. Every line says what was seen; none says a law was broken.
+
+**Blocked pages.** A bot check or "Access Denied" page gets no score: the panel says it could not check the page.
+
+**Settings.** Every check can be switched off on its own, so a shopper who only cares about prices can keep just those.
+
+Proofs are deterministic and run on your device. Granite judges what proofs cannot settle and writes the explanation the shopper reads. If Granite is unreachable, proven findings still show, marked "Offline check".
+
+Tripwire only reports what it can stand behind:
+- Only elements on screen now are checked. Closed dialogs, hidden drawers and parked widgets are skipped.
+- Copies of the same trick make one row.
+- High confidence is kept for proven findings; unproven ones stay at Medium (guilt-trip wording, which Granite judges, is the exception).
+- An explanation may not claim what was not measured: no "it resets when you reload" unless a reload was measured.
+
+## Install and run
+
+You need Node 22, Chrome and [Ollama](https://ollama.com) (for local Granite).
+
+```bash
+npm install
+npm run build
+```
+
+Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and select `extension/dist/`.
+
+Start Granite and the proxy:
+
+```bash
+ollama pull granite4:micro
+```
+
+```bash
+npm run proxy
+```
+
+The proxy picks its Granite backend from `proxy/.env` (copy `proxy/.env.example`): local Granite through Ollama by default, IBM watsonx.ai when a `WATSONX_API_KEY` is set, or `GRANITE_BACKEND=mock` for fixed answers without a model.
+
+Open the Demo Shop, a fixture store with every pattern built in:
+
+```bash
+node tests/e2e/serve.mjs
+```
+
+Then visit `http://localhost:4173/product.html` and click the Tripwire button. Walk on to the cart and checkout to see the cross-page hidden-fee proof.
+
+## How it works
+
+```
+toolbar click ─▶ background service worker ─▶ injects the content script (activeTab)
+
+content script, on the page
+  1. detect   six heuristics find suspects in the visible text and controls
+  2. prove    deterministic proofs: pre-ticked, size and contrast, timer reset,
+              changing numbers, drip pricing across pages
+  3. reveal   proven findings appear at once
+  4. classify short snippets ─▶ service worker ─▶ Tripwire proxy ─▶ IBM Granite
+  5. merge    Granite's verdicts and explanations update the panel in place
+
+Tripwire proxy (proxy/)
+  checks the extension's origin, size limits and rate, caches answers,
+  and calls Granite: local granite4:micro via Ollama, or IBM watsonx.ai
+```
+
+The panel lives in a closed Shadow DOM, so no site's styles can reach it. It follows the system light or dark theme, honours reduced motion and reduced transparency, and works by keyboard (arrows to move, Esc to close) and screen reader.
+
+**Permissions:** `activeTab`, `scripting` and `storage`. Tripwire never runs until you click it, unless you turn on "Scan pages as they open" in Settings; the browser then asks once for permission to read web pages.
+
+## Privacy
+
+- **Sent to Granite:** short snippets of suspect text (at most 280 characters each), nearby heading text, and the facts Tripwire measured, such as a contrast ratio.
+- **Never sent:** what you type into forms, page addresses, cookies, or the full page. Sensitive fields are skipped before anything leaves the page. The tracker list, the review check and the claims remembered across visits stay on your device.
+- **The report:** only the measured facts go to Granite for the summary. The report itself, with its screenshot, is built on your device and sent by you, if you choose.
+- **Only if you turn it on:** "Check how old a site is" sends the site's name alone (such as `example.shop`, never the page) through your proxy to the public domain registry.
+- **When it runs:** when you click. If you turn on "Scan pages as they open", also as each page loads, except sign-in pages.
+- No key lives in the extension. A watsonx.ai key, if used, stays in the proxy's `proxy/.env`, which git ignores.
+
+## Tests
+
+```bash
+npm test            # 291 unit tests (Vitest, jsdom)
+npm run lint        # ESLint, typescript-eslint strict
+npm run typecheck
+npm run build && npm run e2e   # 84 end-to-end tests: the real extension in Chromium
+```
+
+The end-to-end suite loads the built extension, scans every Demo Shop page (including a marketplace page rebuilt from a real field test, with hidden dialogs and repeated tricks, and an offers page with every price trick above, a tracked page whose Reject button loads trackers anyway, a reviews page, and a block page; every vendor tag is answered locally) against the proxy in mock mode, and checks counts, scores, the badge, the offline fallback, keyboard use, reduced motion, clean teardown (no listeners left behind), contrast over white and black sites, and the settings page. It saves screenshots of both themes to `docs/screens/`.
+
+## How IBM Bob built Tripwire
+
+Tripwire was planned in a single brief, [`BRIEF.md`](BRIEF.md), and built in phases from order files in [`docs/bob-orders/`](docs/bob-orders/). The session-by-session log is [`BOB_LOG.md`](BOB_LOG.md).
+
+**What IBM Bob built (Phases 0 to 2):**
+- The project scaffold and toolchain: TypeScript, esbuild, ESLint, Vitest, Playwright.
+- The Demo Shop fixture (product, cart, checkout, account and a clean control page), each trick documented in its source.
+- All six detectors and four of the deterministic proofs (pre-ticked boxes, size and contrast asymmetry, timer reset, drip pricing).
+- The confidence and Trust Score maths, and the fallback explanations.
+- The proxy: origin check, size and rate limits, the Granite prompt and the watsonx.ai client.
+- The first 52 unit tests, and the fixed extension ID.
+
+**What came after.** Bob's coins ran out after Phase 2. The organisers confirmed that other AI tools are allowed, so the remaining work was written with Claude (Anthropic) in Claude Code, building on Bob's code rather than replacing it. Every change to Bob's files is marked in the code. That work:
+- moved the Granite call to the service worker (from the content script it carried the page's origin, which the proxy rightly refused), and added local Granite through Ollama;
+- fixed clashing candidate ids, which had paired Granite's answers with the wrong findings, plus a page-order sort that sorted nothing and a contrast check that read transparent backgrounds as black;
+- added guards so Granite never parrots the site's own sales copy or explains the wrong trick;
+- built the Phase 3 panel and highlights, the settings page, the icons, the changing-number check and the proof tooltips;
+- field-tested it on real fragrance shops and marketplaces, and fixed what that exposed: findings on hidden elements, duplicate rows, reload claims nobody measured, and a timer proof that missed a countdown restarting at the same value;
+- added price catches, deal maths and per-check settings, after a field test found a perfume listed from the price of its deodorant, and the tracker list;
+- added "Reject means reject?", the review check, proof over days, the Granite-written report and the blocked-page state, after a live test on 11 shops;
+- added the site check, the payment check, the optional domain-age lookup, five more tricks (confusing wording, a neutral button that starts a subscription, faint "Sponsored" labels, pop-ups with no way out, add-ons placed in the cart), the "Before you pay" card, Defuse, site trust history and optional scanning as pages open;
+- wrote the end-to-end suite and 239 more unit tests, and brought the motion up to a ten-rule standard (mask reveals, skeleton-to-row handoff, blur crossfades, an odometer Trust Score, rubber band, focus staging, 44 pt targets, under 400 ms to respond), each measurable rule proven by a test.
+
+**How it differs from other dark-pattern detectors.** Existing tools ([Dark Pattern Detector](https://chromewebstore.google.com/detail/dark-pattern-detector/hflbnjnhcpbgljocmpfgpfgjgmjpjdhj), the [Berkeley Deceptive Pattern Detector](https://www.ischool.berkeley.edu/projects/2026/deceptive-pattern-detector), and keyword-based extensions) classify text with keywords or a trained model, and some send page text to a server. Tripwire measures before it accuses (timers against the clock, numbers across reloads, button sizes, prices across pages and variants), has Granite explain only short snippets, and is the only one of these to check prices and deals, to show which trackers loaded and which kept loading after you pressed Reject, to check reviews' own arithmetic, or to hand the shopper a report they can file.
+
+**IBM technologies used:**
+- **IBM Bob:** planned against the brief and built Phases 0 to 2.
+- **IBM Granite 4** (`granite4:micro`), run locally through Ollama: judges every suspect and writes each explanation.
+- **IBM watsonx.ai:** supported as a backend (set `WATSONX_API_KEY`); the demo runs on local Granite.
+
+## Fair use and disclaimer
+
+Tripwire reports measurements of the page you are looking at, at the moment you look. It is not legal advice, and a finding is not a statement that any company broke the law or meant to mislead: stock can genuinely stay low, and some services may lawfully run without consent. Tripwire runs in your own browser, only when you click it or on the pages you open if you switch automatic scanning on, and never crawls sites, gets round bot checks or sends anything on your behalf. Company names appear only as the names of the services a page loaded.
+
+Licensed under the [MIT License](LICENSE).

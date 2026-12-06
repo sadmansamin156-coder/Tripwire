@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Tripwire",
+  "version": "0.0.1",
+  "description": "Catch dark patterns on shopping sites before they catch you.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmcbQtECtJwZ1kWkXz4IC6g/IG88Jgmv07BX2T1dlbod8lYo5+gJm69KJ6Kzn9+XHeMWSnwBke1a0vIl7/UBv2T2Bba8GZ7lIXqXOJY2g6P6yAz2+TIh0qjNx59XNqTdNF93drv1qDqgNlM3yAUPvcvpHwt9xosxThURHbFF4y1HStlF6gF7EuE4F48SZpBvA1m+4jxRwfMoURhARTlYxgniH4gjZEOU6Hcal/WvZWRPTCqVjkMT/6nRN+WvaWN3AJtjs03EXUA1lLGuSgDVQO4gFZO/AOJIXNUexy3oLfV0qM6T8ID5eMVTHqcwTf9xRlJTAtYWzzDYCUx6V9iFPXwIDAQAB",
+  "icons": {
+    "16":  "icon16.png",
+    "32":  "icon32.png",
+    "48":  "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16":  "icon16.png",
+      "32":  "icon32.png",
+      "48":  "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_title": "Scan this page with Tripwire"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options.html",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://localhost:3001/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

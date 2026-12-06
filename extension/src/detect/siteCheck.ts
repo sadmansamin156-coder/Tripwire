@@ -1,0 +1,804 @@
+// Tripwire – detect/siteCheck.ts
+// [Ember, 1 Dec 2026] The site check (Sir's order, 1 Dec 2026): signs that the shop
+// itself may not be what it claims, read from the address and the page on this device.
+// Nothing is fetched and nothing leaves the browser.
+//   - the address: a name borrowed from a well-known brand, a look-alike spelling,
+//     look-alike letters from another alphabet, an ending popular with short-lived shops,
+//     a page that is not encrypted;
+//   - the page: no returns, shipping, privacy, terms or contact page; a free email
+//     account as the only contact; discounts of 70 % or more;
+//   - a "since 1998" claim, kept so the domain's real age (when the shopper turns that
+//     lookup on) can be set beside it.
+// Every note states what was seen. None says the site is a scam: Tripwire cannot know.
+// Site notes never change the Trust Score, which measures pressure tricks.
+import { moneyIn } from './pricing.js';
+import { hiddenByMarkup } from '../visibility.js';
+
+/** Domain ages looked up (only with "Check how old a site is" on), kept for a week. */
+export const AGE_PREFIX = 'tripwire_age_';
+
+export type SafetyLevel = 'warning' | 'caution' | 'info' | 'ok';
+
+export interface SafetyNote {
+  id: string;
+  level: SafetyLevel;
+  /** One-line fact, e.g. "Uses the name Nike, but isn't nike.com". */
+  title: string;
+  /** What it means for the shopper. */
+  line: string;
+  /** Places on the page the note is about (may be empty). */
+  els: Element[];
+}
+
+// ── Addresses ────────────────────────────────────────────────────────────────
+
+/** Two-part endings, so "shop.co.uk" counts as one name, not "co.uk". */
+const TWO_PART = new Set([
+  'co.uk',
+  'org.uk',
+  'me.uk',
+  'ac.uk',
+  'gov.uk',
+  'ltd.uk',
+  'plc.uk',
+  'com.au',
+  'net.au',
+  'org.au',
+  'co.nz',
+  'org.nz',
+  'co.jp',
+  'ne.jp',
+  'or.jp',
+  'com.br',
+  'com.mx',
+  'com.ar',
+  'com.co',
+  'com.tr',
+  'com.sg',
+  'com.my',
+  'com.ph',
+  'com.hk',
+  'com.tw',
+  'com.cn',
+  'com.vn',
+  'com.pk',
+  'com.bd',
+  'com.ng',
+  'com.eg',
+  'com.sa',
+  'co.in',
+  'net.in',
+  'org.in',
+  'co.za',
+  'co.kr',
+  'co.id',
+  'co.il',
+  'co.th',
+]);
+
+/** "shop.example.co.uk" → { label: "example", suffix: "co.uk", domain: "example.co.uk" }. */
+export function splitHost(host: string): { label: string; suffix: string; domain: string } {
+  const parts = host.toLowerCase().replace(/\.$/, '').split('.');
+  const two = parts.slice(-2).join('.');
+  const n = TWO_PART.has(two) && parts.length > 2 ? 2 : 1;
+  const suffix = parts.slice(-n).join('.');
+  const label = parts[parts.length - n - 1] ?? '';
+  return { label, suffix, domain: label ? `${label}.${suffix}` : suffix };
+}
+
+export function isLocalHost(host: string): boolean {
+  return (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.test') ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ||
+    host.startsWith('[')
+  );
+}
+
+/** Endings that cost little and are popular with short-lived shops. Legitimate shops
+ *  use them too, so on its own this is only a caution. */
+const RISKY_TLD = new Set([
+  'xyz',
+  'top',
+  'shop',
+  'icu',
+  'cfd',
+  'sbs',
+  'bond',
+  'cyou',
+  'buzz',
+  'rest',
+  'click',
+  'monster',
+  'quest',
+  'lol',
+  'cam',
+  'gq',
+  'ml',
+  'tk',
+  'cf',
+  'ga',
+  'work',
+  'zip',
+  'mov',
+  'beauty',
+  'hair',
+  'skin',
+  'makeup',
+  'mom',
+  'boats',
+  'autos',
+  'yachts',
+  'motorcycles',
+]);
+
+/** Brands copied most often by fake shops and phishing pages, with their own sites. */
+interface Brand {
+  name: string;
+  token: string;
+  site: string;
+  /** Other names the brand owns, e.g. Steam's "steamcommunity". */
+  also?: string[];
+}
+
+const BRANDS: Brand[] = [
+  { name: 'Amazon', token: 'amazon', site: 'amazon.com' },
+  { name: 'Apple', token: 'apple', site: 'apple.com', also: ['icloud'] },
+  { name: 'PayPal', token: 'paypal', site: 'paypal.com' },
+  { name: 'Nike', token: 'nike', site: 'nike.com' },
+  { name: 'Adidas', token: 'adidas', site: 'adidas.com' },
+  { name: 'Walmart', token: 'walmart', site: 'walmart.com' },
+  { name: 'Best Buy', token: 'bestbuy', site: 'bestbuy.com' },
+  { name: 'eBay', token: 'ebay', site: 'ebay.com' },
+  { name: 'Etsy', token: 'etsy', site: 'etsy.com' },
+  { name: 'IKEA', token: 'ikea', site: 'ikea.com' },
+  { name: 'Zara', token: 'zara', site: 'zara.com' },
+  { name: 'Shein', token: 'shein', site: 'shein.com' },
+  { name: 'Temu', token: 'temu', site: 'temu.com' },
+  { name: 'AliExpress', token: 'aliexpress', site: 'aliexpress.com' },
+  { name: 'Netflix', token: 'netflix', site: 'netflix.com' },
+  { name: 'Spotify', token: 'spotify', site: 'spotify.com' },
+  { name: 'Microsoft', token: 'microsoft', site: 'microsoft.com' },
+  { name: 'Google', token: 'google', site: 'google.com' },
+  { name: 'Facebook', token: 'facebook', site: 'facebook.com' },
+  { name: 'Instagram', token: 'instagram', site: 'instagram.com' },
+  { name: 'Samsung', token: 'samsung', site: 'samsung.com' },
+  { name: 'Lenovo', token: 'lenovo', site: 'lenovo.com' },
+  { name: 'Costco', token: 'costco', site: 'costco.com' },
+  { name: 'Home Depot', token: 'homedepot', site: 'homedepot.com' },
+  { name: "Macy's", token: 'macys', site: 'macys.com' },
+  { name: 'Nordstrom', token: 'nordstrom', site: 'nordstrom.com' },
+  { name: 'Sephora', token: 'sephora', site: 'sephora.com' },
+  { name: 'Lululemon', token: 'lululemon', site: 'lululemon.com' },
+  { name: 'New Balance', token: 'newbalance', site: 'newbalance.com' },
+  { name: 'Puma', token: 'puma', site: 'puma.com' },
+  { name: 'Reebok', token: 'reebok', site: 'reebok.com' },
+  { name: 'Converse', token: 'converse', site: 'converse.com' },
+  { name: 'Crocs', token: 'crocs', site: 'crocs.com' },
+  { name: 'Ray-Ban', token: 'rayban', site: 'ray-ban.com', also: ['ray-ban'] },
+  { name: 'Oakley', token: 'oakley', site: 'oakley.com' },
+  { name: 'Pandora', token: 'pandora', site: 'pandora.net' },
+  { name: 'Rolex', token: 'rolex', site: 'rolex.com' },
+  { name: 'Gucci', token: 'gucci', site: 'gucci.com' },
+  { name: 'Prada', token: 'prada', site: 'prada.com' },
+  { name: 'Louis Vuitton', token: 'louisvuitton', site: 'louisvuitton.com' },
+  { name: 'Chanel', token: 'chanel', site: 'chanel.com' },
+  { name: 'Dior', token: 'dior', site: 'dior.com' },
+  { name: 'Uniqlo', token: 'uniqlo', site: 'uniqlo.com' },
+  { name: 'ASOS', token: 'asos', site: 'asos.com' },
+  { name: 'Argos', token: 'argos', site: 'argos.co.uk' },
+  { name: 'Tesco', token: 'tesco', site: 'tesco.com' },
+  { name: 'John Lewis', token: 'johnlewis', site: 'johnlewis.com' },
+  { name: 'Currys', token: 'currys', site: 'currys.co.uk' },
+  { name: 'FedEx', token: 'fedex', site: 'fedex.com' },
+  { name: 'DHL', token: 'dhl', site: 'dhl.com' },
+  { name: 'USPS', token: 'usps', site: 'usps.com' },
+  { name: 'Royal Mail', token: 'royalmail', site: 'royalmail.com' },
+  { name: 'Chase', token: 'chase', site: 'chase.com' },
+  { name: 'Wells Fargo', token: 'wellsfargo', site: 'wellsfargo.com' },
+  { name: 'Bank of America', token: 'bankofamerica', site: 'bankofamerica.com' },
+  { name: 'HSBC', token: 'hsbc', site: 'hsbc.com' },
+  { name: 'Barclays', token: 'barclays', site: 'barclays.co.uk' },
+  { name: 'Coinbase', token: 'coinbase', site: 'coinbase.com' },
+  { name: 'Binance', token: 'binance', site: 'binance.com' },
+  {
+    name: 'Steam',
+    token: 'steam',
+    site: 'steampowered.com',
+    also: ['steampowered', 'steamcommunity'],
+  },
+  { name: 'PlayStation', token: 'playstation', site: 'playstation.com' },
+  { name: 'Xbox', token: 'xbox', site: 'xbox.com' },
+  { name: 'Nintendo', token: 'nintendo', site: 'nintendo.com' },
+  { name: 'Booking.com', token: 'booking', site: 'booking.com' },
+  { name: 'Airbnb', token: 'airbnb', site: 'airbnb.com' },
+  { name: 'Ticketmaster', token: 'ticketmaster', site: 'ticketmaster.com' },
+  { name: 'Dyson', token: 'dyson', site: 'dyson.com' },
+  { name: 'LEGO', token: 'lego', site: 'lego.com' },
+  { name: 'Yeti', token: 'yeti', site: 'yeti.com' },
+  { name: 'Hoka', token: 'hoka', site: 'hoka.com' },
+  { name: 'Skechers', token: 'skechers', site: 'skechers.com' },
+  { name: 'The North Face', token: 'thenorthface', site: 'thenorthface.com' },
+];
+
+/** Country and generic endings a brand plausibly owns: amazon.de is Amazon. */
+const OWN_ENDINGS = new Set([
+  'com',
+  'net',
+  'org',
+  'co',
+  'us',
+  'ca',
+  'uk',
+  'co.uk',
+  'ie',
+  'de',
+  'fr',
+  'it',
+  'es',
+  'nl',
+  'be',
+  'ch',
+  'at',
+  'se',
+  'no',
+  'dk',
+  'fi',
+  'pl',
+  'pt',
+  'cz',
+  'gr',
+  'tr',
+  'com.tr',
+  'ae',
+  'sa',
+  'com.sa',
+  'eg',
+  'com.eg',
+  'in',
+  'co.in',
+  'cn',
+  'com.cn',
+  'jp',
+  'co.jp',
+  'kr',
+  'co.kr',
+  'sg',
+  'com.sg',
+  'my',
+  'com.my',
+  'ph',
+  'com.ph',
+  'au',
+  'com.au',
+  'nz',
+  'co.nz',
+  'br',
+  'com.br',
+  'mx',
+  'com.mx',
+  'ar',
+  'com.ar',
+  'co.za',
+  'hk',
+  'com.hk',
+  'tw',
+  'com.tw',
+]);
+
+/** Look-alike characters folded to the letter they imitate: "amaz0n" → "amazon". */
+export function fold(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/rn/g, 'm')
+    .replace(/vv/g, 'w')
+    .replace(/0/g, 'o')
+    .replace(/[1!|]/g, 'l')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/7/g, 't')
+    .replace(/\$/g, 's');
+}
+
+/** Letters that differ by one edit (swap, add, drop or change one character). */
+export function oneEditApart(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  if (a.length === b.length) {
+    const diff: number[] = [];
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff.push(i);
+    if (diff.length === 1) return true;
+    // Two neighbours swapped: "amzaon".
+    const [i, j] = diff;
+    return diff.length === 2 && i !== undefined && j === i + 1 && a[i] === b[j] && a[j] === b[i];
+  }
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  for (let i = 0; i < long.length; i++) {
+    if (long.slice(0, i) + long.slice(i + 1) === short) return true;
+  }
+  return false;
+}
+
+/** Words fake shops add to a borrowed brand name: "nike-outlet", "rayban-sale". */
+const SHOP_WORDS =
+  /^(outlet|outlets|sale|sales|deal|deals|store|stores|shop|shops|official|discount|discounts|online|factory|clearance|club|mall|market|us|usa|uk|au|ca|eu|direct|warehouse|offer|offers|promo|cheap|best|global|world|support|help|secure|login|verify|account|pay|billing|refund|delivery|track|tracking|parcel)$/;
+
+function ownedBy(brand: Brand, label: string, suffix: string): boolean {
+  const names = [brand.token, ...(brand.also ?? [])];
+  if (`${label}.${suffix}` === brand.site) return true;
+  return names.includes(label) && OWN_ENDINGS.has(suffix);
+}
+
+interface HostMatch {
+  brand: Brand;
+  how: 'name' | 'lookalike' | 'subdomain';
+}
+
+/** The brand this address borrows or imitates, if any. */
+export function borrowedBrand(host: string): HostMatch | null {
+  const h = host.toLowerCase().replace(/^www\./, '');
+  const { label, suffix, domain } = splitHost(h);
+  if (!label) return null;
+  const sub = h.slice(0, Math.max(0, h.length - domain.length - 1));
+  for (const brand of BRANDS) {
+    if (ownedBy(brand, label, suffix)) return null; // the brand's own site
+  }
+  for (const brand of BRANDS) {
+    // A brand's own address worn as a subdomain: "paypal.com.secure-check.top".
+    if (
+      sub &&
+      (sub === brand.site || sub.endsWith(`.${brand.site}`) || sub.includes(`${brand.site}.`))
+    )
+      return { brand, how: 'subdomain' };
+  }
+  const segments = label.split(/[-_.]/).filter(Boolean);
+  const subSegments = sub.split(/[-_.]/).filter(Boolean);
+  for (const brand of BRANDS) {
+    const t = brand.token;
+    for (const seg of segments) {
+      // The name itself, alone or with a shop word: "nike-deals", "nikeoutlet".
+      if (seg === t && t.length >= 4) return { brand, how: 'name' };
+      if (t.length >= 4 && seg.startsWith(t) && SHOP_WORDS.test(seg.slice(t.length)))
+        return { brand, how: 'name' };
+      if (t.length >= 4 && seg.endsWith(t) && SHOP_WORDS.test(seg.slice(0, -t.length)))
+        return { brand, how: 'name' };
+      // Look-alike spelling: "amaz0n", "paypa1", "rnacys", "amzaon".
+      const f = fold(seg);
+      if (f !== seg && f === t) return { brand, how: 'lookalike' };
+      if (t.length >= 6 && oneEditApart(f, t)) return { brand, how: 'lookalike' };
+    }
+    // A brand in the subdomain on someone else's site: "apple.support-id.xyz".
+    if (t.length >= 5 && subSegments.includes(t) && SHOP_WORDS.test(segments.join('')))
+      return { brand, how: 'subdomain' };
+  }
+  return null;
+}
+
+// ── Punycode (RFC 3492), to show the letters a look-alike address really uses ──
+
+function decodeLabel(input: string): string | null {
+  const base = 36;
+  const tMin = 1;
+  const tMax = 26;
+  const skew = 38;
+  const damp = 700;
+  const out: number[] = [];
+  const dash = input.lastIndexOf('-');
+  for (let j = 0; j < Math.max(0, dash); j++) out.push(input.charCodeAt(j));
+  let n = 128;
+  let i = 0;
+  let bias = 72;
+  const adapt = (delta: number, points: number, first: boolean): number => {
+    let d = first ? Math.floor(delta / damp) : delta >> 1;
+    d += Math.floor(d / points);
+    let k = 0;
+    while (d > ((base - tMin) * tMax) >> 1) {
+      d = Math.floor(d / (base - tMin));
+      k += base;
+    }
+    return k + Math.floor(((base - tMin + 1) * d) / (d + skew));
+  };
+  for (let idx = dash > 0 ? dash + 1 : 0; idx < input.length;) {
+    const oldi = i;
+    let w = 1;
+    for (let k = base; ; k += base) {
+      if (idx >= input.length) return null;
+      const c = input.charCodeAt(idx++);
+      const digit = c - 48 < 10 ? c - 22 : c - 65 < 26 ? c - 65 : c - 97 < 26 ? c - 97 : base;
+      if (digit >= base) return null;
+      i += digit * w;
+      const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+      if (digit < t) break;
+      w *= base - t;
+    }
+    bias = adapt(i - oldi, out.length + 1, oldi === 0);
+    n += Math.floor(i / (out.length + 1));
+    i %= out.length + 1;
+    out.splice(i++, 0, n);
+  }
+  return String.fromCodePoint(...out);
+}
+
+/** "xn--pple-43d.com" → "аpple.com" (with a Cyrillic а); null when nothing is encoded. */
+export function decodePunycode(host: string): string | null {
+  if (!host.split('.').some((l) => l.startsWith('xn--'))) return null;
+  const labels = host.split('.').map((l) => (l.startsWith('xn--') ? decodeLabel(l.slice(4)) : l));
+  return labels.every((l): l is string => l !== null) ? labels.join('.') : null;
+}
+
+/** The brand an address names or imitates once its letters are read as Latin. */
+function imitated(latinHost: string): Brand | null {
+  const { label, suffix } = splitHost(latinHost.replace(/^www\./, ''));
+  return BRANDS.find((b) => ownedBy(b, label, suffix)) ?? borrowedBrand(latinHost)?.brand ?? null;
+}
+
+/** The address alone: brand look-alikes, foreign letters, a risky ending, no encryption. */
+export function checkAddress(host: string, protocol: string): SafetyNote[] {
+  const h = host.toLowerCase().replace(/^www\./, '');
+  if (!h || isLocalHost(h)) return [];
+  const notes: SafetyNote[] = [];
+  const shown = decodePunycode(h);
+  // Look-alike letters from another alphabet: compare what it shows with ASCII folded.
+  if (shown) {
+    const asLatin = imitated(confusablesToLatin(shown));
+    notes.push({
+      id: 'site-punycode',
+      level: 'warning',
+      title: asLatin
+        ? `Imitates ${asLatin.site} with letters from another alphabet`
+        : 'The address uses letters from another alphabet',
+      line: `It shows as ${shown}, but the letters are not the ones they look like. Look-alike addresses are a common phishing trick.`,
+      els: [],
+    });
+  }
+  const match = borrowedBrand(h);
+  if (match && !shown) {
+    const { brand, how } = match;
+    notes.push({
+      id: 'site-brand',
+      level: 'warning',
+      title:
+        how === 'lookalike'
+          ? `Looks like ${brand.site}, but is ${splitHost(h).domain}`
+          : `Uses the name ${brand.name}, but isn't ${brand.site}`,
+      line:
+        how === 'subdomain'
+          ? `The site is ${splitHost(h).domain}; "${brand.site}" is only part of its address. ${brand.name}'s own site is ${brand.site}.`
+          : `${brand.name}'s own site is ${brand.site}. Shops that borrow a brand's name are often not run by it.`,
+      els: [],
+    });
+  }
+  const { suffix } = splitHost(h);
+  const ending = suffix.split('.').pop() ?? '';
+  if (RISKY_TLD.has(ending)) {
+    notes.push({
+      id: 'site-tld',
+      level: 'caution',
+      title: `The address ends in .${ending}`,
+      line: `Endings like .${ending} cost little and are popular with short-lived shops. Many honest shops use them too, so it is a reason to look closer, not proof.`,
+      els: [],
+    });
+  }
+  if (protocol === 'http:') {
+    notes.push({
+      id: 'site-http',
+      level: 'caution',
+      title: "This page isn't encrypted",
+      line: 'Anything typed here travels in the clear. Never enter card or account details on a page whose address starts with http:.',
+      els: [],
+    });
+  }
+  return notes;
+}
+
+/** The commonest Cyrillic and Greek look-alikes, mapped to the Latin letter they copy. */
+function confusablesToLatin(s: string): string {
+  const map: Record<string, string> = {
+    а: 'a',
+    е: 'e',
+    о: 'o',
+    р: 'p',
+    с: 'c',
+    у: 'y',
+    х: 'x',
+    і: 'i',
+    ј: 'j',
+    ԁ: 'd',
+    ɡ: 'g',
+    ո: 'n',
+    ս: 'u',
+    ν: 'v',
+    ο: 'o',
+    α: 'a',
+    ε: 'e',
+    κ: 'k',
+    ρ: 'p',
+    τ: 't',
+    ι: 'i',
+    ѕ: 's',
+    ӏ: 'l',
+    һ: 'h',
+    ԝ: 'w',
+    ք: 'q',
+  };
+  return Array.from(s, (ch) => map[ch] ?? ch).join('');
+}
+
+// ── The page ─────────────────────────────────────────────────────────────────
+
+const SHOP_BUTTON =
+  /\b(add to (cart|bag|basket)|buy (it )?now|checkout|check out|place (your )?order|add to trolley)\b/i;
+
+/** The page sells something: a buy button, or a checkout or cart address. */
+export function looksLikeShop(doc: Document, href: string): boolean {
+  if (/\b(cart|basket|bag|checkout|product|shop|store)\b/i.test(href)) return true;
+  for (const el of Array.from(
+    doc.querySelectorAll('button, a, input[type=submit], [role=button]'),
+  )) {
+    const text = el instanceof HTMLInputElement ? el.value : el.textContent;
+    if (SHOP_BUTTON.test(text)) return true;
+  }
+  return false;
+}
+
+const TRUST_PAGES: { key: string; name: string; re: RegExp }[] = [
+  { key: 'returns', name: 'returns', re: /\b(returns?|refunds?|exchanges?)\b/i },
+  { key: 'shipping', name: 'shipping', re: /\b(shipping|delivery|dispatch)\b/i },
+  { key: 'privacy', name: 'privacy', re: /\bprivacy\b/i },
+  { key: 'terms', name: 'terms', re: /\b(terms|conditions|t&cs?|legal)\b/i },
+  {
+    key: 'contact',
+    name: 'contact',
+    re: /\b(contact|customer (service|care)|support|help|about us)\b/i,
+  },
+];
+
+/** Which of the usual shop pages the page links to (returns, shipping, privacy, …). */
+export function trustPages(doc: Document): Set<string> {
+  const found = new Set<string>();
+  for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
+    if (hiddenByMarkup(a)) continue;
+    const href = a.getAttribute('href') ?? '';
+    const text = `${a.textContent} ${href.replace(/[-_/]/g, ' ')}`;
+    for (const p of TRUST_PAGES) if (p.re.test(text)) found.add(p.key);
+    if (/^mailto:|^tel:/i.test(href)) found.add('contact');
+  }
+  return found;
+}
+
+const FREE_MAIL = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'yahoo.co.uk',
+  'ymail.com',
+  'hotmail.com',
+  'hotmail.co.uk',
+  'outlook.com',
+  'live.com',
+  'msn.com',
+  'aol.com',
+  'icloud.com',
+  'me.com',
+  'mail.com',
+  'gmx.com',
+  'gmx.net',
+  'proton.me',
+  'protonmail.com',
+  'yandex.com',
+  'yandex.ru',
+  'qq.com',
+  '163.com',
+  '126.com',
+  'zoho.com',
+  'tutanota.com',
+]);
+
+const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+
+/** Contact addresses the page shows (links and visible text; never what is typed into
+ *  a form, since text nodes hold none of that). */
+export function contactEmails(doc: Document): { email: string; el: Element }[] {
+  const out: { email: string; el: Element }[] = [];
+  const seen = new Set<string>();
+  const add = (email: string, el: Element): void => {
+    const e = email.toLowerCase();
+    if (seen.has(e)) return;
+    seen.add(e);
+    out.push({ email: e, el });
+  };
+  for (const a of Array.from(doc.querySelectorAll('a[href^="mailto:" i]'))) {
+    const addr = (a.getAttribute('href') ?? '').slice(7).split('?')[0] ?? '';
+    if (addr.includes('@')) add(decodeURIComponent(addr), a);
+  }
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const parent = n.parentElement;
+    if (!parent || parent.closest('script, style, noscript, template, textarea')) continue;
+    for (const m of (n.textContent ?? '').match(EMAIL_RE) ?? []) add(m, parent);
+  }
+  return out;
+}
+
+/** "Since 1998", "established in 2005", "over 20 years in business" → the year claimed. */
+export function claimedSince(text: string, nowYear: number): number | null {
+  const year =
+    /\b(?:since|established(?: in)?|est\.?|founded(?: in)?|trading since|serving (?:you |customers )?since)\s+(19[0-9]{2}|20[0-9]{2})\b/i.exec(
+      text,
+    );
+  if (year?.[1]) {
+    const y = Number(year[1]);
+    return y <= nowYear ? y : null;
+  }
+  const span =
+    /\b(?:over |more than )?(\d{1,3})\+?\s+years?\s+(?:in business|of experience|of trading|serving|trusted|in the business)\b/i.exec(
+      text,
+    );
+  if (span?.[1]) {
+    const n = Number(span[1]);
+    return n > 0 && n < 200 ? nowYear - n : null;
+  }
+  return null;
+}
+
+/** Struck-out "was" prices beside a price at least 70 % lower. */
+export function deepDiscounts(doc: Document): { el: Element; was: number; now: number }[] {
+  const out: { el: Element; was: number; now: number }[] = [];
+  const olds = doc.querySelectorAll(
+    's, del, strike, [class*="was" i], [class*="compare" i], [class*="original" i], [class*="strike" i], [class*="old-price" i], [class*="list-price" i]',
+  );
+  const seen = new Set<Element>();
+  for (const old of Array.from(olds)) {
+    if (hiddenByMarkup(old)) continue;
+    const wasMoney = moneyIn(old.textContent);
+    const was = wasMoney.length === 1 ? wasMoney[0]?.value : undefined;
+    if (!was || was <= 0) continue;
+    // The price beside it: in the same small block, not struck out.
+    const box = old.parentElement?.parentElement ?? old.parentElement;
+    if (!box || seen.has(box) || box.textContent.length > 300) continue;
+    let now: number | null = null;
+    for (const el of Array.from(box.querySelectorAll('*'))) {
+      if (el === old || old.contains(el) || el.contains(old) || el.closest('s, del, strike'))
+        continue;
+      const own = Array.from(el.childNodes)
+        .filter((c) => c.nodeType === 3)
+        .map((c) => c.textContent)
+        .join(' ');
+      if (/\b(save|off|you save)\b/i.test(own)) continue;
+      for (const m of moneyIn(own))
+        if (m.value < was && (now === null || m.value < now)) now = m.value;
+    }
+    if (now === null || now <= 0) continue;
+    if (now / was <= 0.3) {
+      seen.add(box);
+      out.push({ el: box, was, now });
+    }
+  }
+  return out;
+}
+
+export interface PageFacts {
+  notes: SafetyNote[];
+  /** The year the page says the business started, for the domain-age check. */
+  since: number | null;
+}
+
+/** What the page itself says: missing shop pages, free email, deep discounts. */
+export function checkPage(doc: Document, host: string, href: string, nowYear: number): PageFacts {
+  const notes: SafetyNote[] = [];
+  const shop = looksLikeShop(doc, href);
+  const local = isLocalHost(host.replace(/^www\./, ''));
+  const since = claimedSince(doc.body.textContent.slice(0, 200_000), nowYear);
+  if (!shop) return { notes, since };
+
+  const pages = trustPages(doc);
+  const missing = TRUST_PAGES.filter((p) => !pages.has(p.key)).map((p) => p.name);
+  if (missing.length >= 2) {
+    notes.push({
+      id: 'site-pages',
+      level: missing.length >= 4 ? 'warning' : 'caution',
+      title: `No ${listWords(missing)} page`,
+      line: 'Real shops link to how returns, shipping and contact work, usually at the foot of the page. Tripwire found no such links here.',
+      els: [],
+    });
+  }
+
+  const emails = contactEmails(doc);
+  if (emails.length > 0 && !local) {
+    const own = splitHost(host).domain;
+    const onSite = emails.some((e) => {
+      const d = e.email.split('@')[1] ?? '';
+      return d === own || d.endsWith(`.${own}`) || splitHost(d).label === splitHost(own).label;
+    });
+    const free = emails.filter((e) => FREE_MAIL.has(e.email.split('@')[1] ?? ''));
+    if (!onSite && free.length === emails.length) {
+      const domain = free[0]?.email.split('@')[1] ?? '';
+      notes.push({
+        id: 'site-email',
+        level: 'caution',
+        title: `The only contact address is a ${mailName(domain)} account`,
+        line: `A business usually writes from its own address (like help@${own}). A free account is easy to abandon.`,
+        els: free.map((e) => e.el),
+      });
+    }
+  }
+
+  const deep = deepDiscounts(doc);
+  if (deep.length > 0) {
+    const top = deep.reduce((a, b) => (b.now / b.was < a.now / a.was ? b : a));
+    const off = Math.round((1 - top.now / top.was) * 100);
+    notes.push({
+      id: 'site-discount',
+      level: 'caution',
+      title:
+        deep.length > 1
+          ? `${String(deep.length)} prices cut by 70 % or more`
+          : `A price cut by ${String(off)} %`,
+      line: 'Discounts this deep on branded goods are a common sign of counterfeit or never-shipped orders. Compare the price elsewhere first.',
+      els: deep.map((d) => d.el),
+    });
+  }
+  return { notes, since };
+}
+
+function mailName(domain: string): string {
+  if (/gmail|googlemail/.test(domain)) return 'Gmail';
+  if (/yahoo|ymail/.test(domain)) return 'Yahoo';
+  if (/hotmail|outlook|live|msn/.test(domain)) return 'Outlook';
+  if (/icloud|me\.com/.test(domain)) return 'iCloud';
+  if (domain.includes('proton')) return 'Proton';
+  return `free ${domain}`;
+}
+
+function listWords(words: string[]): string {
+  if (words.length <= 1) return words.join('');
+  return `${words.slice(0, -1).join(', ')} or ${words[words.length - 1] ?? ''}`;
+}
+
+// ── Domain age (only when the shopper turns the lookup on) ───────────────────
+
+const DAY = 86_400_000;
+
+/** The note for a domain registered on `created` (ms), beside any "since" claim. */
+export function ageNote(created: number, now: number, since: number | null): SafetyNote {
+  const days = Math.max(0, Math.floor((now - created) / DAY));
+  const date = new Date(created);
+  const when = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const regYear = date.getUTCFullYear();
+  if (since !== null && since < regYear - 1) {
+    return {
+      id: 'site-age',
+      level: 'warning',
+      title: `Says it began in ${String(since)}; its address was registered in ${String(regYear)}`,
+      line: `The domain was registered on ${when}. A business can move address, but a story older than its site is worth checking.`,
+      els: [],
+    };
+  }
+  if (days < 90) {
+    return {
+      id: 'site-age',
+      level: 'warning',
+      title: `This address is ${days < 2 ? 'a day' : `${String(days)} days`} old`,
+      line: `It was registered on ${when}. Most fake shops are only weeks old when they take their first orders.`,
+      els: [],
+    };
+  }
+  const years = Math.floor(days / 365);
+  return {
+    id: 'site-age',
+    level: days < 365 ? 'caution' : 'ok',
+    title:
+      days < 365
+        ? `This address is ${String(Math.floor(days / 30))} months old`
+        : `This address is ${years === 1 ? 'a year' : `${String(years)} years`} old`,
+    line: `It was registered on ${when}.`,
+    els: [],
+  };
+}
+
+/** Warnings first, then cautions, information and reassurance. */
+export function sortNotes(notes: SafetyNote[]): SafetyNote[] {
+  const rank: Record<SafetyLevel, number> = { warning: 0, caution: 1, info: 2, ok: 3 };
+  return [...notes].sort((a, b) => rank[a.level] - rank[b.level]);
+}

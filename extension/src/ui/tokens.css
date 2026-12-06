@@ -1,0 +1,144 @@
+/*
+ * Tripwire design tokens — ui/tokens.css
+ * Every colour, radius, shadow, duration and spring defined once (brief §7.2).
+ * Bob, Phase 0; completed by Ember, 30 Nov 2026. Ember's changes are marked [E].
+ */
+
+:host {
+  /* Surface */
+  --tw-surface: rgba(255, 255, 255, 0.72);
+  --tw-surface-boost: rgba(255, 255, 255, 0.9); /* [E] over a dark site, see §7.6 */
+  --tw-surface-solid: #ffffff;
+
+  /* Labels. [E] label-2 at the brief's 60% gives 3.5:1 on white, under the 4.5:1
+     that §7.6 requires; 78% gives 5.7:1 while still reading as secondary. */
+  --tw-label: #1d1d1f;
+  --tw-label-2: rgba(60, 60, 67, 0.78);
+
+  --tw-separator: rgba(60, 60, 67, 0.12);
+  --tw-fill: rgba(118, 118, 128, 0.12); /* [E] shimmer placeholders, ring track */
+  --tw-fill-2: rgba(118, 118, 128, 0.2);
+
+  /* Accents */
+  --tw-red: #ff3b30;
+  --tw-amber: #ff9500;
+  --tw-green: #34c759;
+  --tw-accent: #0a84ff; /* [E] focus rings and the quiet text buttons */
+  --tw-accent-tint: rgba(10, 132, 255, 0.14);
+  --tw-group: rgba(255, 255, 255, 0.55); /* [E] the grouped list on the glass */
+  --tw-sheen: rgba(255, 255, 255, 0.55); /* [E] scanning shimmer */
+
+  --tw-rim: rgba(255, 255, 255, 0.6);
+
+  /* Radii: panel 22, inner 12 (concentric: 22 − padding, rounded). */
+  --tw-radius-panel: 22px;
+  --tw-radius-inner: 12px;
+
+  /* Shadows */
+  --tw-shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.18);
+  --tw-shadow-rim: inset 0 0 0 0.5px var(--tw-rim);
+
+  /* Typography */
+  --tw-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --tw-size-score: 44px;
+  --tw-size-title: 15px;
+  --tw-size-row-title: 13px;
+  --tw-size-row-body: 13px;
+  --tw-size-meta: 11px;
+
+  /* Motion. [E] Springs are critically damped for chrome (0.4% overshoot, ratio
+     0.86, response 0.42 s); the brief's 15% overshoot reads as jiggle. Markers keep
+     a slight overshoot (4%, ratio 0.7), as §7.4 asks. Both generated, not hand-drawn. */
+  --tw-dur-enter: 600ms;
+  --tw-dur-exit: 200ms;
+  --tw-dur-stagger: 140ms;
+  --tw-dur-pop: 560ms;
+  --tw-spring: linear(
+    0,
+    0.063,
+    0.198,
+    0.349,
+    0.5,
+    0.632,
+    0.735,
+    0.819,
+    0.88,
+    0.925,
+    0.956,
+    0.976,
+    0.99,
+    0.998,
+    1.002,
+    1.004,
+    1.004,
+    1.004,
+    1.004,
+    1.003,
+    1.002,
+    1.002,
+    1.001,
+    1.001,
+    1
+  );
+  --tw-spring-pop: linear(
+    0,
+    0.093,
+    0.287,
+    0.501,
+    0.684,
+    0.833,
+    0.936,
+    0.998,
+    1.031,
+    1.043,
+    1.042,
+    1.036,
+    1.026,
+    1.017,
+    1.01,
+    1.005,
+    1.001,
+    0.999,
+    0.998,
+    0.998,
+    0.998,
+    0.999,
+    0.999,
+    0.999,
+    1
+  );
+  --tw-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :host {
+    --tw-surface: rgba(30, 30, 32, 0.68);
+    --tw-surface-boost: rgba(30, 30, 32, 0.9);
+    --tw-surface-solid: #1c1c1e;
+    --tw-label: #f5f5f7;
+    --tw-label-2: rgba(235, 235, 245, 0.6);
+    --tw-separator: rgba(84, 84, 88, 0.45);
+    --tw-fill: rgba(118, 118, 128, 0.24);
+    --tw-fill-2: rgba(118, 118, 128, 0.36);
+    --tw-red: #ff453a;
+    --tw-amber: #ff9f0a;
+    --tw-green: #30d158;
+    --tw-accent: #409cff;
+    --tw-accent-tint: rgba(64, 156, 255, 0.18);
+    --tw-group: rgba(255, 255, 255, 0.06);
+    --tw-sheen: rgba(255, 255, 255, 0.08);
+    --tw-rim: rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* [E] The site behind is the opposite brightness to the theme: thicken the glass. */
+:host([data-contrast='boost']) {
+  --tw-surface: var(--tw-surface-boost);
+}
+
+/* Reduced transparency: solid surface, no blur (the panel drops its backdrop-filter). */
+@media (prefers-reduced-transparency: reduce) {
+  :host {
+    --tw-surface: var(--tw-surface-solid);
+  }
+}

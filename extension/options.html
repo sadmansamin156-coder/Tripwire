@@ -1,0 +1,496 @@
+<!doctype html>
+<!-- Bob, Phase 0: the stub. Ember, 30 Nov 2026: the settings page (brief §8). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Tripwire Settings</title>
+    <link rel="stylesheet" href="options.css" />
+    <script src="options.js" type="module"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg class="mark" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.5" />
+          <path
+            class="wire"
+            d="M1.75 10.5h4.5l1.5-2.25 1.5 2.25h7"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <h1>Tripwire Settings</h1>
+      </header>
+
+      <h2 id="granite-h">IBM Granite</h2>
+      <section class="group" aria-labelledby="granite-h">
+        <form class="cell field" id="proxy-form" novalidate>
+          <label for="proxy">Proxy address</label>
+          <input
+            id="proxy"
+            name="proxy"
+            type="url"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit" class="tinted" id="save">Save</button>
+        </form>
+      </section>
+      <p class="footnote" id="proxy-note" aria-live="polite">
+        Where Tripwire sends suspects for Granite to judge. The default is the proxy on this
+        computer.
+      </p>
+
+      <!-- [Ember, 1 Dec 2026] Automatic scanning: off until the shopper turns it on. -->
+      <h2 id="auto-h">Automatic</h2>
+      <section class="group" aria-labelledby="auto-h">
+        <div class="cell">
+          <label id="auto-label" for="auto">Scan pages as they open</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            id="auto"
+            aria-checked="false"
+            aria-labelledby="auto-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+      </section>
+      <p class="footnote" id="auto-note" aria-live="polite">
+        Tripwire checks each page as it loads and sits in the corner as a small score. When it finds
+        something, the full panel opens, then shrinks back. Sign-in pages are skipped. Your browser
+        asks once for permission to read web pages.
+      </p>
+      <!-- [Ember, 1 Dec 2026] Per-site controls: when the panel opens, and sites left alone. -->
+      <section class="group" aria-label="Automatic checks">
+        <div class="cell seg-cell">
+          <span class="seg-label" id="open-label">Open the full panel</span>
+          <div
+            class="seg"
+            role="radiogroup"
+            aria-labelledby="open-label"
+            data-key="autoOpen"
+            style="--n: 2"
+          >
+            <span class="thumb" aria-hidden="true"></span>
+            <button type="button" role="radio" data-value="found" aria-checked="true">
+              When it finds something
+            </button>
+            <button type="button" role="radio" data-value="never" aria-checked="false">
+              Never
+            </button>
+          </div>
+        </div>
+      </section>
+      <p class="footnote">
+        With Never, Tripwire stays a small score in the corner; click it to read more.
+      </p>
+      <h2 id="paused-h">Sites left alone</h2>
+      <section class="group" aria-labelledby="paused-h">
+        <ul class="sites" id="paused" aria-labelledby="paused-h"></ul>
+        <form class="cell field" id="pause-form" novalidate>
+          <label for="pause-host" class="visually-hidden">Site to leave alone</label>
+          <input
+            id="pause-host"
+            name="pause-host"
+            type="url"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="example.com"
+          />
+          <button type="submit" class="tinted">Add</button>
+        </form>
+      </section>
+      <p class="footnote" id="pause-note" aria-live="polite">
+        Automatic checks skip these sites. You can still check them with the toolbar button, or add
+        one from the panel with its pause symbol.
+      </p>
+
+      <!-- [Ember, 30 Nov 2026] Each check can be switched off; all start on. -->
+      <h2 id="checks-h">Checks</h2>
+      <section class="group" aria-labelledby="checks-h">
+        <div class="cell">
+          <label id="chk-site-label" for="chk-site">Site check</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-site"
+            data-check="site"
+            aria-checked="true"
+            aria-labelledby="chk-site-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-payment-label" for="chk-payment">Payment check</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-payment"
+            data-check="payment"
+            aria-checked="true"
+            aria-labelledby="chk-payment-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-price_bait-label" for="chk-price_bait">Price catches</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-price_bait"
+            data-check="price_bait"
+            aria-checked="true"
+            aria-labelledby="chk-price_bait-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-deals-label" for="chk-deals">Deal maths</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-deals"
+            data-check="deals"
+            aria-checked="true"
+            aria-labelledby="chk-deals-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-trackers-label" for="chk-trackers">Trackers</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-trackers"
+            data-check="trackers"
+            aria-checked="true"
+            aria-labelledby="chk-trackers-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-reviews-label" for="chk-reviews">Review check</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-reviews"
+            data-check="reviews"
+            aria-checked="true"
+            aria-labelledby="chk-reviews-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-history-label" for="chk-history">Remember claims across visits</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-history"
+            data-check="history"
+            aria-checked="true"
+            aria-labelledby="chk-history-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-hidden_costs-label" for="chk-hidden_costs">Hidden fees</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-hidden_costs"
+            data-check="hidden_costs"
+            aria-checked="true"
+            aria-labelledby="chk-hidden_costs-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-fake_urgency-label" for="chk-fake_urgency">Countdowns</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-fake_urgency"
+            data-check="fake_urgency"
+            aria-checked="true"
+            aria-labelledby="chk-fake_urgency-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-false_scarcity-label" for="chk-false_scarcity">Pressure tactics</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-false_scarcity"
+            data-check="false_scarcity"
+            aria-checked="true"
+            aria-labelledby="chk-false_scarcity-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-obstruction-label" for="chk-obstruction">Hard to cancel</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-obstruction"
+            data-check="obstruction"
+            aria-checked="true"
+            aria-labelledby="chk-obstruction-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-confirmshaming-label" for="chk-confirmshaming">Guilt-trip wording</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-confirmshaming"
+            data-check="confirmshaming"
+            aria-checked="true"
+            aria-labelledby="chk-confirmshaming-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-sneaking-label" for="chk-sneaking">Pre-ticked boxes</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-sneaking"
+            data-check="sneaking"
+            aria-checked="true"
+            aria-labelledby="chk-sneaking-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-trick_wording-label" for="chk-trick_wording">Confusing wording</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-trick_wording"
+            data-check="trick_wording"
+            aria-checked="true"
+            aria-labelledby="chk-trick_wording-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-forced_continuity-label" for="chk-forced_continuity"
+            >Hidden subscriptions</label
+          >
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-forced_continuity"
+            data-check="forced_continuity"
+            aria-checked="true"
+            aria-labelledby="chk-forced_continuity-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="cell">
+          <label id="chk-disguised_ads-label" for="chk-disguised_ads">Hidden ads</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch check"
+            id="chk-disguised_ads"
+            data-check="disguised_ads"
+            aria-checked="true"
+            aria-labelledby="chk-disguised_ads-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+      </section>
+      <p class="footnote">
+        Deal maths works out what offers such as "Buy 2, get 1 free" really cost. Trackers lists the
+        advertising, analytics and session-recording services the page has loaded, and what loads
+        after you press Reject on a cookie banner. Review check measures the reviews shown: rating
+        maths, copies, same-day bursts, best-first sorting. Site check reads the address and the
+        page for signs the shop is not what it claims; Payment check looks at where card details
+        would go and how the site asks to be paid. None of these changes the Trust Score.
+      </p>
+      <p class="footnote">
+        Remember claims keeps a page's countdowns, stock claims, prices and scores on this computer
+        only, so Tripwire can tell when a deadline that ran out comes back or a sale never ends.
+        <button type="button" class="link" id="forget">Forget everything remembered</button>
+        <span id="forget-note" aria-live="polite"></span>
+      </p>
+
+      <!-- [Ember, 1 Dec 2026] Domain age: off until the shopper turns it on. -->
+      <h2 id="age-h">Site age</h2>
+      <section class="group" aria-labelledby="age-h">
+        <div class="cell">
+          <label id="domain-age-label" for="domain-age">Check how old a site is</label>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            id="domain-age"
+            aria-checked="false"
+            aria-labelledby="domain-age-label"
+          >
+            <span class="knob"></span>
+          </button>
+        </div>
+      </section>
+      <p class="footnote">
+        Most fake shops are weeks old. When this is on, Tripwire sends the site's name (such as
+        example.shop, never the page or anything on it) through your Tripwire proxy to the public
+        domain registry, and keeps the answer on this computer for a week.
+      </p>
+
+      <!-- [Ember, 1 Dec 2026] Scan history: every site checked, on this computer only. -->
+      <h2 id="hist-h">Sites checked</h2>
+      <section class="group hist" aria-labelledby="hist-h">
+        <div class="cell field">
+          <label for="hist-search" class="visually-hidden">Search sites checked</label>
+          <input
+            id="hist-search"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Search sites"
+          />
+          <button type="button" class="tinted" id="hist-export">Export</button>
+        </div>
+        <ul class="sites" id="hist-list" aria-labelledby="hist-h"></ul>
+      </section>
+      <p class="footnote" id="hist-note" aria-live="polite">
+        Each site's latest Trust Score, kept on this computer only. Export saves them as a file you
+        can keep.
+      </p>
+
+      <h2 id="findings-h">Findings</h2>
+      <!-- [Ember, 1 Dec 2026] Sensitivity replaces the low-confidence switch. -->
+      <section class="group" aria-labelledby="findings-h">
+        <div class="cell seg-cell">
+          <span class="seg-label" id="sens-label">Show findings</span>
+          <div
+            class="seg"
+            id="sensitivity"
+            role="radiogroup"
+            aria-labelledby="sens-label"
+            data-key="sensitivity"
+            style="--n: 3"
+          >
+            <span class="thumb" aria-hidden="true"></span>
+            <button type="button" role="radio" data-value="strict" aria-checked="false">
+              Strict
+            </button>
+            <button type="button" role="radio" data-value="balanced" aria-checked="true">
+              Balanced
+            </button>
+            <button type="button" role="radio" data-value="all" aria-checked="false">
+              Everything
+            </button>
+          </div>
+        </div>
+      </section>
+      <p class="footnote">
+        Strict shows only what Tripwire is sure of. Balanced adds what it thinks likely. Everything
+        shows low-confidence findings too. The panel can always reveal the rest.
+      </p>
+
+      <h2 id="privacy-h">Privacy</h2>
+      <section class="group prose" aria-labelledby="privacy-h">
+        <div class="cell block">
+          <h3>Sent to Granite</h3>
+          <p>
+            Short snippets of suspect text (at most 280 characters each), the nearby heading, and
+            the facts Tripwire measured, such as a contrast ratio.
+          </p>
+        </div>
+        <div class="cell block">
+          <h3>Never sent</h3>
+          <p>What you type into forms, page addresses, cookies, or the full page.</p>
+        </div>
+        <div class="cell block">
+          <h3>Only if you turn it on</h3>
+          <p>
+            Site age sends the site's name alone (such as example.shop) to the public domain
+            registry. The links under Site check open a search in a new tab only when you click one.
+          </p>
+        </div>
+        <div class="cell block">
+          <h3>When it runs</h3>
+          <p>
+            When you click the Tripwire button. If you turn on Scan pages as they open, also as each
+            page loads, except sign-in pages. Turn it off and Tripwire waits for your click again.
+          </p>
+        </div>
+      </section>
+
+      <!-- [Ember, 1 Dec 2026] Every update says what changed. Rules and lists ship inside
+           the extension; nothing is downloaded after install. -->
+      <h2 id="new-h">What's new</h2>
+      <section class="group prose whatsnew" aria-labelledby="new-h">
+        <div class="cell block">
+          <h3 id="new-version">This version</h3>
+          <ul>
+            <li>
+              Site check: borrowed brand names, look-alike addresses, missing returns and contact
+              pages, free email contacts, discounts of 70% or more.
+            </li>
+            <li>
+              Payment check: where card details go, which payment company handles them, and requests
+              for gift cards, crypto, wire transfers, bank codes or ID numbers.
+            </li>
+            <li>A reminder when you start typing card details on a page with warnings.</li>
+            <li>Price history on product pages, so a sale that never ends shows itself.</li>
+            <li>
+              Confusing wording, hidden subscriptions, faint ad labels, pop-ups with no way out.
+            </li>
+            <li>Sites checked, with search and export.</li>
+          </ul>
+        </div>
+      </section>
+      <p class="footnote">
+        Tripwire's rules and lists ship inside the extension and are never fetched from the web, so
+        an update is the only way they change.
+      </p>
+    </main>
+  </body>
+</html>

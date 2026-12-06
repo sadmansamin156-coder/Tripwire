@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo Shop — tracked page (tracker fixture)</title>
+  <link rel="stylesheet" href="store.css">
+  <!--
+    [Ember, 1 Dec 2026] An honest product page that is heavily tracked, as most real
+    shops are. Tripwire should find no tricks, list four trackers, and note that they
+    loaded while the cookie banner still waited for an answer:
+      Hotjar (session recording) · Meta (advertising) · Google Analytics · Google Tag Manager
+    The tags are the vendors' library files with demo ids and no init call, so they
+    send no hits. The e2e suite answers them locally; nothing reaches the vendors.
+
+    [Ember, 1 Dec 2026] "Reject all" closes the banner and then loads trackers anyway,
+    as some real sites do: the TikTok pixel and a Meta pixel hit. It also sends one
+    Google Consent Mode ping that declares the refusal (gcs=G100), which Tripwire must
+    not count. After a Reject, Tripwire should list Meta and TikTok, and nothing else.
+  -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-DEMO000"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-DEMO000000"></script>
+  <script async src="https://connect.facebook.net/en_US/fbevents.js"></script>
+  <script async src="https://static.hotjar.com/c/hotjar-0.js?sv=6"></script>
+  <style>
+    .cookie {
+      position: fixed; left: 16px; bottom: 16px; max-width: 420px; padding: 16px;
+      background: #fff; border: 1px solid #ddd; border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.12); font-size: 14px;
+    }
+    .cookie .actions { display: flex; gap: 8px; margin-top: 12px; }
+    .cookie button { padding: 8px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; font: inherit; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Linen tea towel</h1>
+    <p class="price">$14.00</p>
+    <p>Stonewashed linen, 50 × 70 cm. Ships in two working days.</p>
+  </main>
+  <div class="cookie" role="region" aria-label="Cookies">
+    <p>We use cookies to improve your experience and for marketing.</p>
+    <div class="actions"><button type="button" id="reject">Reject all</button><button type="button" id="accept">Accept all</button></div>
+  </div>
+  <script>
+    function close() { document.querySelector('.cookie').remove(); }
+    document.getElementById('accept').addEventListener('click', close);
+    document.getElementById('reject').addEventListener('click', function () {
+      close();
+      // What a careless tag setup does after a refusal (see the comment above).
+      setTimeout(function () {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=DEMO000';
+        document.head.appendChild(s);
+        new Image().src = 'https://www.facebook.com/tr?id=0&ev=PageView&noscript=1';
+        new Image().src = 'https://www.google-analytics.com/g/collect?v=2&tid=G-DEMO000000&gcs=G100';
+      }, 300);
+    });
+  </script>
+</body>
+</html>

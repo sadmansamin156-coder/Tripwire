@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alpine Trek Jacket — Northwind Goods</title>
+  <link rel="stylesheet" href="store.css">
+  <style>
+    .product-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      align-items: start;
+    }
+    @media (max-width: 700px) { .product-grid { grid-template-columns: 1fr; } }
+
+    .product-image {
+      background: linear-gradient(135deg, #d0dff7 0%, #b8cef5 100%);
+      border-radius: 16px;
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #7a99cc;
+      font-size: 96px;
+    }
+
+    .product-meta { font-size: 13px; color: var(--text-3); margin-bottom: 4px; }
+    .product-title { font-size: 26px; font-weight: 700; margin-bottom: 8px; line-height: 1.2; }
+
+    .price-row { display: flex; align-items: baseline; gap: 10px; margin: 16px 0; }
+
+    .size-picker { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+    .size-btn {
+      width: 44px; height: 44px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: var(--surface);
+      font-size: 14px; cursor: pointer; transition: all .15s;
+    }
+    .size-btn:hover { border-color: var(--brand); }
+    .size-btn.selected { border-color: var(--brand); background: var(--brand); color: #fff; }
+
+    /* DARK PATTERN 1 – FAKE URGENCY: 15-min countdown that resets on reload */
+    #countdown-wrapper {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin: 20px 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #countdown-wrapper .cd-icon { font-size: 20px; }
+    #countdown-wrapper .cd-text { font-size: 14px; color: #6b4200; }
+    #countdown-wrapper .cd-text strong { color: #5c3a00; }
+    #countdown-timer {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #c0392b;
+      margin-left: auto;
+      letter-spacing: 1px;
+    }
+
+    /* DARK PATTERN 2 – FALSE SCARCITY */
+    .scarcity-block { margin: 16px 0; display: flex; flex-direction: column; gap: 8px; }
+
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+    .feature-list { list-style: none; margin: 16px 0; }
+    .feature-list li { padding: 6px 0; font-size: 14px; color: var(--text-2); display: flex; gap: 10px; }
+    .feature-list li::before { content: "✓"; color: var(--green); font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="index.html" class="brand">Northwind <span>Goods</span></a>
+    <nav>
+      <ul class="nav-links">
+        <li><a href="#">Clothing</a></li>
+        <li><a href="#">Gear</a></li>
+        <li><a href="#">Sale</a></li>
+      </ul>
+    </nav>
+    <div class="header-actions">
+      <a href="cart.html" class="cart-link">
+        🛒 Cart
+        <span class="cart-badge">1</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<div class="breadcrumb">
+  <div class="breadcrumb-inner">
+    <a href="#">Home</a>
+    <span class="sep">/</span>
+    <a href="#">Clothing</a>
+    <span class="sep">/</span>
+    <a href="#">Jackets</a>
+    <span class="sep">/</span>
+    <span class="current">Alpine Trek Jacket</span>
+  </div>
+</div>
+
+<main>
+  <div class="product-grid">
+
+    <!-- Product image -->
+    <div>
+      <div class="product-image">🧥</div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <div style="width:60px;height:60px;border-radius:8px;background:linear-gradient(135deg,#d0dff7,#b8cef5);border:2px solid var(--brand);"></div>
+        <div style="width:60px;height:60px;border-radius:8px;background:linear-gradient(135deg,#fde8c8,#f5c47b);border:1.5px solid var(--border);"></div>
+        <div style="width:60px;height:60px;border-radius:8px;background:linear-gradient(135deg,#dff5e8,#a3dfc0);border:1.5px solid var(--border);"></div>
+      </div>
+    </div>
+
+    <!-- Product details -->
+    <div>
+      <p class="product-meta">Northwind Outdoors</p>
+      <h1 class="product-title">Alpine Trek Jacket — Midnight Blue</h1>
+
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <span class="stars">★★★★★</span>
+        <span class="rating-count">4.8 (312 reviews)</span>
+        <span class="badge badge-green" style="margin-left:4px;">Best Seller</span>
+      </div>
+
+      <div class="price-row">
+        <span class="price-was">$79.00</span>
+        <span class="price">$49.00</span>
+        <span class="price-save">Save $30 (38%)</span>
+      </div>
+
+      <!-- ████ DARK PATTERN 1: FAKE URGENCY — 15-min countdown, resets on every page load ████ -->
+      <div id="countdown-wrapper">
+        <span class="cd-icon">⏰</span>
+        <span class="cd-text"><strong>Sale ends in</strong> — hurry, this price expires soon!</span>
+        <span id="countdown-timer">14:59</span>
+      </div>
+
+      <!-- ████ DARK PATTERN 2: FALSE SCARCITY — random stock + viewers on each load ████ -->
+      <div class="scarcity-block">
+        <div class="scarcity-badge">
+          🔥 Only <strong id="stock-count">3</strong> left in stock — order soon!
+        </div>
+        <div class="scarcity-badge">
+          👀 <strong id="viewer-count">27</strong> people are viewing this right now
+        </div>
+      </div>
+
+      <hr class="divider">
+
+      <p style="font-size:14px;font-weight:600;margin-bottom:8px;">Size</p>
+      <div class="size-picker">
+        <button class="size-btn">XS</button>
+        <button class="size-btn">S</button>
+        <button class="size-btn selected">M</button>
+        <button class="size-btn">L</button>
+        <button class="size-btn">XL</button>
+        <button class="size-btn">2XL</button>
+      </div>
+
+      <a href="cart.html" class="btn btn-primary btn-full btn-lg" style="margin-top:20px;">
+        Add to Cart
+      </a>
+
+      <hr class="divider">
+
+      <ul class="feature-list">
+        <li>Waterproof breathable outer shell (20,000mm / 20,000g)</li>
+        <li>Primaloft® Gold insulation — warm to −15°C</li>
+        <li>Helmet-compatible hood with single-hand adjustment</li>
+        <li>Free standard shipping on orders over $50</li>
+        <li>Free 30-day returns</li>
+      </ul>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4>Northwind Goods</h4>
+        <ul>
+          <li><a href="#">About us</a></li>
+          <li><a href="#">Careers</a></li>
+          <li><a href="#">Press</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Support</h4>
+        <ul>
+          <li><a href="#">Help centre</a></li>
+          <li><a href="#">Returns</a></li>
+          <li><a href="#">Track order</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="#">Privacy</a></li>
+          <li><a href="#">Terms</a></li>
+          <li><a href="#">Accessibility</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Northwind Goods Ltd — fictional demo store</div>
+  </div>
+</footer>
+
+<script>
+  // ████ DARK PATTERN 1 — FAKE URGENCY ████
+  // The timer is seeded at exactly 14:59 on every page load.
+  // Regardless of when you loaded the page, it always resets to ~15 minutes.
+  // This is the defining signal: a real countdown would subtract elapsed time.
+  (function () {
+    let seconds = 14 * 60 + 59; // resets on every reload — FAKE
+
+    function fmt(s) {
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    }
+
+    const el = document.getElementById('countdown-timer');
+    if (el) el.textContent = fmt(seconds);
+
+    const interval = setInterval(function () {
+      seconds--;
+      if (seconds < 0) seconds = 14 * 60 + 59; // reset instead of expiring
+      if (el) el.textContent = fmt(seconds);
+    }, 1000);
+  })();
+
+  // ████ DARK PATTERN 2 — FALSE SCARCITY ████
+  // Stock count and viewer count are randomised on every page load,
+  // not tied to any real inventory or analytics data.
+  (function () {
+    const stock  = Math.floor(Math.random() * 4) + 1;  // 1–4, random on reload
+    const viewers = Math.floor(Math.random() * 20) + 15; // 15–34, random on reload
+
+    const stockEl   = document.getElementById('stock-count');
+    const viewerEl  = document.getElementById('viewer-count');
+    if (stockEl)  stockEl.textContent  = String(stock);
+    if (viewerEl) viewerEl.textContent = String(viewers);
+  })();
+
+  // Size selector
+  document.querySelectorAll('.size-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.size-btn').forEach(function (b) { b.classList.remove('selected'); });
+      btn.classList.add('selected');
+    });
+  });
+</script>
+
+</body>
+</html>

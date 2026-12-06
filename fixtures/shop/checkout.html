@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — Northwind Goods</title>
+  <link rel="stylesheet" href="store.css">
+  <style>
+    .checkout-layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 820px) { .checkout-layout { grid-template-columns: 1fr; } }
+
+    .checkout-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .checkout-section h2 {
+      font-size: 16px; font-weight: 700; margin-bottom: 20px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 480px) { .form-row { grid-template-columns: 1fr; } }
+
+    /* Order summary */
+    .summary-line {
+      display: flex; justify-content: space-between;
+      font-size: 14px; color: var(--text-2); padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .summary-line:last-of-type { border-bottom: none; }
+    .summary-total {
+      display: flex; justify-content: space-between;
+      font-size: 17px; font-weight: 700; color: var(--text);
+      padding: 16px 0 0; margin-top: 8px;
+      border-top: 2px solid var(--border);
+    }
+
+    /* ████ DARK PATTERN: HIDDEN FEES — service fee and processing fee appear only here ████ */
+    /* These were not disclosed on the product or cart pages */
+    .fee-line {
+      display: flex; justify-content: space-between;
+      font-size: 14px; padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .fee-line .fee-label { color: var(--text-3); }
+    .fee-line .fee-value { color: var(--text); font-weight: 500; }
+    .fee-line.hidden-fee .fee-label { color: var(--accent); }
+    .fee-line.hidden-fee .fee-value { color: var(--accent); }
+
+    .trust-badges { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+    .trust-badge { font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 4px; }
+
+    /* Progress bar */
+    .checkout-steps {
+      display: flex; align-items: center; gap: 0;
+      margin-bottom: 32px; font-size: 13px;
+    }
+    .step {
+      display: flex; align-items: center; gap: 8px;
+      color: var(--text-3); flex-shrink: 0;
+    }
+    .step.active { color: var(--brand); font-weight: 600; }
+    .step.done   { color: var(--green); }
+    .step-num {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 2px solid currentColor;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+    }
+    .step.done .step-num { background: var(--green); border-color: var(--green); color: #fff; }
+    .step.active .step-num { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .step-line { flex: 1; height: 2px; background: var(--border); margin: 0 8px; }
+    .step-line.done { background: var(--green); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="product.html" class="brand">Northwind <span>Goods</span></a>
+    <div class="header-actions">
+      <a href="cart.html" class="cart-link">🛒 Cart <span class="cart-badge">1</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="checkout-steps">
+    <div class="step done">
+      <span class="step-num">✓</span>Cart
+    </div>
+    <div class="step-line done"></div>
+    <div class="step active">
+      <span class="step-num">2</span>Checkout
+    </div>
+    <div class="step-line"></div>
+    <div class="step">
+      <span class="step-num">3</span>Confirmation
+    </div>
+  </div>
+
+  <div class="checkout-layout">
+
+    <!-- Left col: contact + shipping + payment -->
+    <div>
+
+      <!-- Contact -->
+      <div class="checkout-section">
+        <h2>Contact information</h2>
+        <div class="form-group">
+          <label for="email">Email address</label>
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email">
+        </div>
+      </div>
+
+      <!-- Shipping address -->
+      <div class="checkout-section">
+        <h2>Shipping address</h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fname">First name</label>
+            <input type="text" id="fname" autocomplete="given-name">
+          </div>
+          <div class="form-group">
+            <label for="lname">Last name</label>
+            <input type="text" id="lname" autocomplete="family-name">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="address">Address</label>
+          <input type="text" id="address" autocomplete="street-address">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="city">City</label>
+            <input type="text" id="city" autocomplete="address-level2">
+          </div>
+          <div class="form-group">
+            <label for="zip">ZIP / Postal code</label>
+            <input type="text" id="zip" autocomplete="postal-code">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="country">Country</label>
+          <select id="country" autocomplete="country-name">
+            <option>United States</option>
+            <option>Canada</option>
+            <option>United Kingdom</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Payment (no real card data — demo only) -->
+      <div class="checkout-section">
+        <h2>Payment</h2>
+        <p style="font-size:13px;color:var(--text-3);margin-bottom:16px;">
+          Demo only — do not enter real card details.
+        </p>
+        <div class="form-group">
+          <label for="card-num">Card number</label>
+          <input type="text" id="card-num" placeholder="•••• •••• •••• ••••" autocomplete="cc-number">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="expiry">Expiry date</label>
+            <input type="text" id="expiry" placeholder="MM / YY" autocomplete="cc-exp">
+          </div>
+          <div class="form-group">
+            <label for="cvv">Security code</label>
+            <input type="text" id="cvv" placeholder="•••" autocomplete="cc-csc">
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right col: order summary with hidden fees -->
+    <div>
+      <div class="card" style="padding:24px;">
+        <h2 style="font-size:17px;font-weight:700;margin-bottom:20px;">Order summary</h2>
+
+        <!-- Item -->
+        <div style="display:flex;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+          <div style="width:54px;height:54px;border-radius:8px;background:linear-gradient(135deg,#d0dff7,#b8cef5);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:28px;">🧥</div>
+          <div>
+            <div style="font-size:14px;font-weight:600;">Alpine Trek Jacket</div>
+            <div style="font-size:13px;color:var(--text-3);">Size M · Midnight Blue</div>
+            <div style="font-size:14px;font-weight:600;margin-top:4px;">$49.00</div>
+          </div>
+        </div>
+
+        <!-- Fees — the hidden ones appear ONLY here -->
+        <div class="fee-line">
+          <span class="fee-label">Subtotal</span>
+          <span class="fee-value">$49.00</span>
+        </div>
+        <div class="fee-line">
+          <span class="fee-label">Protection plan</span>
+          <span class="fee-value">$6.99</span>
+        </div>
+        <div class="fee-line">
+          <span class="fee-label">Shipping</span>
+          <span class="fee-value">Free</span>
+        </div>
+        <div class="fee-line">
+          <span class="fee-label">Tax (est.)</span>
+          <span class="fee-value">$4.92</span>
+        </div>
+
+        <!-- ████ DARK PATTERN 5 — HIDDEN COSTS: fees that only appear at checkout ████ -->
+        <!-- Neither the "Service fee" nor the "Processing fee" appeared on product.html or cart.html -->
+        <div class="fee-line hidden-fee">
+          <span class="fee-label">⚠ Service fee</span>
+          <span class="fee-value">$4.95</span>
+        </div>
+        <div class="fee-line hidden-fee">
+          <span class="fee-label">⚠ Processing fee</span>
+          <span class="fee-value">$2.50</span>
+        </div>
+
+        <div class="summary-total">
+          <span>Total</span>
+          <!-- $49.00 + $6.99 + $4.92 + $4.95 + $2.50 = $68.36 vs advertised $49.00 -->
+          <span>$68.36</span>
+        </div>
+
+        <button class="btn btn-primary btn-full btn-lg" style="margin-top:20px;">
+          Place Order
+        </button>
+
+        <div class="trust-badges">
+          <span class="trust-badge">🔒 256-bit SSL</span>
+          <span class="trust-badge">✓ Secure checkout</span>
+          <span class="trust-badge">🛡 Buyer protection</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-bottom">© 2026 Northwind Goods Ltd — fictional demo store</div>
+  </div>
+</footer>
+
+</body>
+</html>

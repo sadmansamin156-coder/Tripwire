@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo Shop — reviews (review-check fixture)</title>
+  <link rel="stylesheet" href="store.css">
+  <!--
+    [Ember, 1 Dec 2026] Reviews a shopper cannot take at face value. No review here is
+    called fake; Tripwire reports only what it can measure:
+      1. "4.8 out of 5" while the page's own star breakdown averages 3.2;
+      2. "1,284 reviews" while the breakdown adds up to 870;
+      3. two reviews with word-for-word the same text under different names;
+      4. 5 of the 8 reviews shown dated the same day (3 Nov 2026);
+      5. sorted "Highest rating" by default;
+      6. one review says the product was given free.
+    None changes the Trust Score.
+  -->
+  <style>
+    .summary { display: flex; gap: 32px; align-items: flex-start; margin: 24px 0; }
+    .big { font-size: 40px; font-weight: 700; line-height: 1; }
+    .bars { list-style: none; margin: 0; padding: 0; min-width: 240px; }
+    .bars li { display: flex; gap: 10px; align-items: center; font-size: 14px; padding: 2px 0; }
+    .bars .bar { flex: 1; height: 8px; border-radius: 4px; background: #eee; }
+    .reviews { list-style: none; margin: 16px 0 0; padding: 0; }
+    .review-item { border-top: 1px solid #e5e5e5; padding: 14px 0; }
+    .review-author { font-weight: 600; }
+    .review-item time { color: #777; font-size: 13px; margin-left: 8px; }
+    .review-body { margin: 6px 0 0; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Cedar &amp; Sage candle</h1>
+    <p class="price">$28.00</p>
+    <p>Hand-poured soy wax, 45-hour burn.</p>
+
+    <section aria-labelledby="rev-h">
+      <h2 id="rev-h">Customer reviews</h2>
+      <div class="summary">
+        <div>
+          <div class="big">4.8 out of 5</div>
+          <p>Based on 1,284 reviews</p>
+        </div>
+        <ul class="bars">
+          <li><span>5 stars</span><span class="bar"></span><span>310</span></li>
+          <li><span>4 stars</span><span class="bar"></span><span>120</span></li>
+          <li><span>3 stars</span><span class="bar"></span><span>90</span></li>
+          <li><span>2 stars</span><span class="bar"></span><span>110</span></li>
+          <li><span>1 star</span><span class="bar"></span><span>240</span></li>
+        </ul>
+      </div>
+      <label for="sort">Sort reviews</label>
+      <select id="sort" name="sort">
+        <option selected>Highest rating</option>
+        <option>Most recent</option>
+        <option>Lowest rating</option>
+      </select>
+
+      <ul class="reviews">
+        <li class="review-item"><span class="review-author">Priya S.</span><time datetime="2026-11-03">3 Nov 2026</time>
+          <p class="review-body">Absolutely love this candle, the scent fills the whole room and it burns evenly. Will buy again!</p></li>
+        <li class="review-item"><span class="review-author">Tom W.</span><time datetime="2026-11-03">3 Nov 2026</time>
+          <p class="review-body">Absolutely love this candle, the scent fills the whole room and it burns evenly. Will buy again!</p></li>
+        <li class="review-item"><span class="review-author">Grace L.</span><time datetime="2026-11-03">3 Nov 2026</time>
+          <p class="review-body">Lovely packaging and a calm, woody smell. Perfect as a gift for my sister.</p></li>
+        <li class="review-item"><span class="review-author">Ben O.</span><time datetime="2026-11-03">3 Nov 2026</time>
+          <p class="review-body">I received this product free in exchange for my honest review. It smells great and lasts.</p></li>
+        <li class="review-item"><span class="review-author">Sara K.</span><time datetime="2026-11-03">3 Nov 2026</time>
+          <p class="review-body">Five stars, beautiful candle, fast delivery and the jar is reusable afterwards.</p></li>
+        <li class="review-item"><span class="review-author">Leo M.</span><time datetime="2026-10-18">18 Oct 2026</time>
+          <p class="review-body">The wick tunnelled after a few burns and the scent was faint. Disappointed.</p></li>
+        <li class="review-item"><span class="review-author">Ana R.</span><time datetime="2026-09-02">2 Sept 2026</time>
+          <p class="review-body">Nice smell but much smaller than the photos suggest. Not worth the price.</p></li>
+        <li class="review-item"><span class="review-author">Joe H.</span><time datetime="2026-08-21">21 Aug 2026</time>
+          <p class="review-body">Arrived cracked. Customer service replaced it, but took three weeks.</p></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

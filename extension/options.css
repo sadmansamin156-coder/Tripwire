@@ -1,0 +1,458 @@
+/* Tripwire – options.css (Ember, 30 Nov 2026). iOS inset-grouped settings, both themes. */
+:root {
+  color-scheme: light dark;
+  --bg: #f2f2f7;
+  --cell: #ffffff;
+  --label: #1d1d1f;
+  --label-2: rgba(60, 60, 67, 0.78);
+  --separator: rgba(60, 60, 67, 0.29);
+  --field: rgba(118, 118, 128, 0.12);
+  --off: rgba(118, 118, 128, 0.16);
+  --on: #34c759;
+  --accent: #0a84ff;
+  --accent-tint: rgba(10, 132, 255, 0.14);
+  --red: #ff3b30;
+  --danger: #d70015;
+  --ok: #248a3d;
+  --warn: #b25000;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --cell: #1c1c1e;
+    --label: #f5f5f7;
+    --label-2: rgba(235, 235, 245, 0.6);
+    --separator: rgba(84, 84, 88, 0.6);
+    --field: rgba(118, 118, 128, 0.24);
+    --off: rgba(118, 118, 128, 0.32);
+    --on: #30d158;
+    --accent: #409cff;
+    --accent-tint: rgba(64, 156, 255, 0.18);
+    --red: #ff453a;
+    --danger: #ff6961;
+    --ok: #30d158;
+    --warn: #ffb340;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg);
+}
+body {
+  margin: 0;
+  color: var(--label);
+  background: var(--bg);
+  font:
+    13px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 40px 16px 64px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px 16px;
+}
+.mark {
+  width: 22px;
+  height: 22px;
+  color: var(--label);
+}
+.mark .wire {
+  color: var(--red);
+}
+h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+h2 {
+  margin: 22px 16px 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--label-2);
+}
+h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.group {
+  background: var(--cell);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+}
+.cell.block {
+  display: block;
+  padding: 11px 16px;
+}
+.cell + .cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+.cell > label {
+  flex: 1;
+  font-size: 15px;
+}
+.field > label {
+  flex: none;
+}
+.prose p {
+  margin: 0;
+  color: var(--label-2);
+}
+.footnote {
+  margin: 6px 16px 0;
+  font-size: 12px;
+  color: var(--label-2);
+  min-height: 17px;
+}
+.footnote.error {
+  color: var(--danger);
+}
+
+input[type='url'],
+input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+input[type='url']:focus-visible,
+input[type='search']:focus-visible {
+  box-shadow:
+    0 0 0 3.5px var(--accent-tint),
+    0 0 0 1px var(--accent);
+}
+
+.tinted {
+  position: relative;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.tinted::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+.tinted:active {
+  transform: scale(0.97);
+  transition-duration: 0ms;
+}
+
+/* Switch: 51×31 track, 27px knob, 2px inset. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--off);
+  cursor: pointer;
+  transition: background-color 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.switch[aria-checked='true'] {
+  background: var(--on);
+}
+.switch .knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.15),
+    0 3px 1px rgba(0, 0, 0, 0.06);
+  transition: transform 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.switch[aria-checked='true'] .knob {
+  transform: translateX(20px);
+}
+/* [Ember] 44pt target (motion rule 8), and the knob widens toward its travel while
+   pressed, as Apple's switch does. */
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}
+.switch .knob {
+  transition:
+    transform 250ms cubic-bezier(0.32, 0.72, 0, 1),
+    width 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.switch:active .knob {
+  width: 33px;
+}
+.switch[aria-checked='true']:active .knob {
+  transform: translateX(14px);
+}
+.field {
+  cursor: text;
+}
+.field > .tinted {
+  cursor: pointer;
+}
+
+.switch:focus-visible,
+.tinted:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch .knob,
+  .tinted {
+    transition: none;
+  }
+}
+
+/* [Ember, 1 Dec 2026] The quiet "Forget" action inside a footnote; its hit area grows
+   to 44 pt without moving the text (rule 8). */
+.footnote + .footnote {
+  margin-top: 10px;
+}
+.link {
+  position: relative;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  color: var(--accent);
+}
+.link::after {
+  content: '';
+  position: absolute;
+  inset: -14px -6px;
+}
+.link:active {
+  opacity: 0.7;
+}
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* [Ember, 1 Dec 2026] Segmented control (apple-web-ui): capsule track, 2px padding, 32px
+   tall, the thumb glides on the chrome curve; all labels in the primary colour. */
+.seg-cell {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.seg-label {
+  flex: 1;
+  min-width: 140px;
+  font-size: 15px;
+}
+.seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  flex: none;
+  min-width: min(100%, 300px);
+  height: 32px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--field);
+}
+.seg .thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--n));
+  border-radius: 999px;
+  background: var(--cell);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.12),
+    0 3px 1px rgba(0, 0, 0, 0.04),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-color-scheme: dark) {
+  .seg .thumb {
+    background: #636366;
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.1),
+      0 3px 8px rgba(0, 0, 0, 0.12);
+  }
+}
+.seg button {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 150ms ease-out;
+}
+.seg button::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+.seg button[aria-checked='true'] {
+  font-weight: 600;
+}
+.seg button:active {
+  opacity: 0.5;
+  transition-duration: 0ms;
+}
+.seg button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg .thumb {
+    transition: none;
+  }
+}
+
+/* Sites left alone: inset rows with a quiet Remove. */
+.sites {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sites li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 15px;
+}
+.sites li + li::before,
+.sites + .cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+.sites:empty + .cell::before {
+  display: none;
+}
+.sites .host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+input[type='url']::placeholder,
+input[type='search']::placeholder {
+  color: var(--label-2);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* [Ember, 1 Dec 2026] A group that follows a footnote keeps its distance. */
+.footnote + .group {
+  margin-top: 16px;
+}
+
+/* [Ember, 1 Dec 2026] Sites checked: the score beside each site, in its band colour. */
+.hist .sites {
+  max-height: 352px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sites .score {
+  flex: none;
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+.sites .when {
+  flex: none;
+  color: var(--label-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sites .score[data-band='straightforward'] {
+  color: var(--ok);
+}
+.sites .score[data-band='some_pressure'] {
+  color: var(--warn);
+}
+.sites .score[data-band='manipulative'] {
+  color: var(--danger);
+}
+.sites li.empty {
+  color: var(--label-2);
+}
+.whatsnew ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--label-2);
+}
+.whatsnew li + li {
+  margin-top: 4px;
+}

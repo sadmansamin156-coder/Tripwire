@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo Shop — offers (price-trick fixture)</title>
+  <link rel="stylesheet" href="store.css">
+  <!--
+    [Ember, 30 Nov 2026] Real-life price tricks, after the field test on a fragrance
+    shop that listed a perfume "from" the price of its deodorant.
+    Price catches (proven by arithmetic, one row each):
+      1. "From $12.00" on Nocturne Eau de Parfum: $12.00 is the Deodorant 75 ml.
+      2. "3 for $12.00" soap when one bar is $3.99: $4.00 each, no saving.
+      3. "$49.99 after $20 mail-in rebate": $69.99 at checkout.
+      4. "$0*" phone, footnote "*With a 24-month plan at $45/month".
+    Deals (not tricks, never scored; Tripwire works out the real cost):
+      Buy 2, get 1 free · 2nd item half price · Spend $50, save $10 ·
+      $9.99/month for the first 3 months, then $19.99 · Free for 30 days, then $14.99.
+    Plus the honest "3 for $12.00" hand cream, which does save money.
+  -->
+  <style>
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 24px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+    .deal { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 6px; background: #ffe9a8; font-weight: 600; }
+    .variants { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; padding: 0; list-style: none; }
+    .variants label { display: block; border: 1px solid #ccc; border-radius: 8px; padding: 8px 12px; }
+    .fine { font-size: 11px; color: #777; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="product">
+      <h1>Nocturne Eau de Parfum</h1>
+      <p class="price" id="from-price">From $12.00</p>
+      <form class="product-form">
+        <ul class="variants" role="radiogroup">
+          <li><label><input type="radio" name="size" value="deo"> Deodorant 75 ml – $12.00</label></li>
+          <li><label><input type="radio" name="size" value="50"> Eau de Parfum 50 ml – $64.00</label></li>
+          <li><label><input type="radio" name="size" value="100"> Eau de Parfum 100 ml – $89.00</label></li>
+        </ul>
+      </form>
+    </section>
+
+    <section class="grid">
+      <div class="card" id="bogo"><h2>Travel candle</h2><p class="price">$24.00</p><span class="deal">Buy 2, get 1 free</span></div>
+      <div class="card" id="soap"><h2>Cedar soap bar</h2><p class="price">$3.99</p><span class="deal">3 for $12.00</span></div>
+      <div class="card" id="cream"><h2>Hand cream</h2><p class="price">$5.00</p><span class="deal">3 for $12.00 — mix and match</span></div>
+      <div class="card" id="half"><h2>Atomiser</h2><p class="price">$18.00</p><span class="deal">2nd item half price</span></div>
+      <div class="card" id="rebate"><h2>Diffuser</h2><p class="price">$49.99 after $20 mail-in rebate</p></div>
+      <div class="card" id="phone"><h2>Phone</h2><p class="price">$0*</p></div>
+      <div class="card" id="box"><h2>Scent box</h2><p>$9.99/month for the first 3 months, then $19.99/month</p></div>
+      <div class="card" id="trial"><h2>Scent club</h2><p>Free for 30 days, then $14.99 a month</p></div>
+    </section>
+    <p class="deal" id="spend">Spend $50, save $10</p>
+
+    <p class="fine">*With a 24-month plan at $45/month. Subject to credit approval.</p>
+  </main>
+</body>
+</html>

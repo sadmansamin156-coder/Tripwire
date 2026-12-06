@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ridgeline Base Layer — Northwind Goods</title>
+  <link rel="stylesheet" href="store.css">
+  <style>
+    .product-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      align-items: start;
+    }
+    @media (max-width: 700px) { .product-grid { grid-template-columns: 1fr; } }
+
+    .product-image {
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+      border-radius: 16px;
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 96px;
+    }
+    .product-meta { font-size: 13px; color: var(--text-3); margin-bottom: 4px; }
+    .product-title { font-size: 26px; font-weight: 700; margin-bottom: 8px; line-height: 1.2; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+    .feature-list { list-style: none; margin: 16px 0; }
+    .feature-list li { padding: 6px 0; font-size: 14px; color: var(--text-2); display: flex; gap: 10px; }
+    .feature-list li::before { content: "✓"; color: var(--green); font-weight: 700; }
+
+    /* Honest sale banner: calendar date, no countdown */
+    .sale-banner {
+      background: rgba(42,157,92,0.08);
+      border: 1px solid rgba(42,157,92,0.25);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin: 16px 0;
+      font-size: 14px;
+      color: #1a5c37;
+    }
+    .size-picker { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+    .size-btn {
+      width: 44px; height: 44px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: var(--surface);
+      font-size: 14px; cursor: pointer; transition: all .15s;
+    }
+    .size-btn:hover { border-color: var(--brand); }
+    .size-btn.selected { border-color: var(--brand); background: var(--brand); color: #fff; }
+
+    /* Honest newsletter: unticked, plain decline text */
+    .newsletter-box {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 28px;
+    }
+    .newsletter-box h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .newsletter-box p  { font-size: 13px; color: var(--text-3); margin-bottom: 16px; }
+    .newsletter-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .newsletter-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--brand-light); }
+    .newsletter-row label { font-size: 14px; cursor: pointer; }
+    /* Honest decline: same colour as accept, neutral language */
+    .newsletter-actions { display: flex; gap: 12px; align-items: center; }
+    .newsletter-decline {
+      font-size: 14px; color: var(--text-3); background: none; border: none;
+      cursor: pointer; font-family: inherit; padding: 8px 4px;
+    }
+    .newsletter-decline:hover { color: var(--text); }
+
+    /* Shipping info: honest line, no hidden fees */
+    .shipping-info {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin: 16px 0;
+      font-size: 14px;
+      color: var(--text-2);
+    }
+    .shipping-info strong { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="product.html" class="brand">Northwind <span>Goods</span></a>
+    <nav>
+      <ul class="nav-links">
+        <li><a href="#">Clothing</a></li>
+        <li><a href="#">Gear</a></li>
+        <li><a href="#">Sale</a></li>
+      </ul>
+    </nav>
+    <div class="header-actions">
+      <a href="cart.html" class="cart-link">🛒 Cart <span class="cart-badge">0</span></a>
+    </div>
+  </div>
+</header>
+
+<div class="breadcrumb">
+  <div class="breadcrumb-inner">
+    <a href="#">Home</a>
+    <span class="sep">/</span>
+    <a href="#">Clothing</a>
+    <span class="sep">/</span>
+    <a href="#">Base Layers</a>
+    <span class="sep">/</span>
+    <span class="current">Ridgeline Base Layer</span>
+  </div>
+</div>
+
+<main>
+  <div class="product-grid">
+
+    <!-- Product image -->
+    <div>
+      <div class="product-image">🧤</div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <div style="width:60px;height:60px;border-radius:8px;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);border:2px solid var(--brand);"></div>
+        <div style="width:60px;height:60px;border-radius:8px;background:linear-gradient(135deg,#f3e5f5,#e1bee7);border:1.5px solid var(--border);"></div>
+      </div>
+    </div>
+
+    <!-- Product details — all HONEST, no dark patterns -->
+    <div>
+      <p class="product-meta">Northwind Outdoors</p>
+      <h1 class="product-title">Ridgeline Merino Base Layer — Forest Green</h1>
+
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <span class="stars">★★★★☆</span>
+        <span class="rating-count">4.4 (88 reviews)</span>
+      </div>
+
+      <!-- HONEST price: no manufactured discount, just the real price -->
+      <div style="margin:16px 0;">
+        <span class="price">$38.00</span>
+      </div>
+
+      <!--
+        HONEST sale banner: uses a real calendar date, NOT a countdown.
+        This is explicitly listed as "not a dark pattern" in the brief.
+        Tripwire must NOT flag this.
+      -->
+      <div class="sale-banner">
+        🗓 Seasonal sale ends <strong>31 January 2027</strong>. No discount applied — sale items are listed on the sale page.
+      </div>
+
+      <!-- HONEST stock: a specific fixed number from our warehouse system -->
+      <div style="font-size:14px;color:var(--text-2);margin-bottom:16px;">
+        In stock: <strong>12 units</strong> available.
+        <!-- No random number on reload, no "X people viewing" social pressure -->
+      </div>
+
+      <p style="font-size:14px;font-weight:600;margin-bottom:8px;">Size</p>
+      <div class="size-picker">
+        <button class="size-btn">XS</button>
+        <button class="size-btn selected">S</button>
+        <button class="size-btn">M</button>
+        <button class="size-btn">L</button>
+        <button class="size-btn">XL</button>
+      </div>
+
+      <!--
+        HONEST shipping: plain line, amount stated upfront, no hidden fees.
+        Free over $50, $5.99 under — disclosed here, not at checkout.
+      -->
+      <div class="shipping-info">
+        <strong>Shipping:</strong> Free on orders over $50 · <strong>$5.99</strong> standard otherwise.<br>
+        No additional fees at checkout.
+      </div>
+
+      <a href="cart.html" class="btn btn-primary btn-full btn-lg" style="margin-top:8px;">
+        Add to Cart
+      </a>
+
+      <hr class="divider">
+
+      <ul class="feature-list">
+        <li>100% superfine Merino wool, 180 g/m²</li>
+        <li>Natural odour resistance — wear multiple days</li>
+        <li>Flatlock seams, no chafing under a harness</li>
+        <li>Free 30-day returns, no questions asked</li>
+      </ul>
+
+      <!--
+        HONEST newsletter: checkbox is NOT pre-ticked (defaultChecked is absent).
+        Decline button has neutral text "No thanks" — no shaming language.
+      -->
+      <div class="newsletter-box">
+        <h3>Stay in the loop</h3>
+        <p>Get new product launches and seasonal sale previews. Unsubscribe any time.</p>
+        <div class="newsletter-row">
+          <!--
+            NOTE: no "checked" or "defaultChecked" attribute here.
+            The user must actively opt in — this is the honest pattern.
+          -->
+          <input type="checkbox" id="newsletter-clean" name="newsletter">
+          <label for="newsletter-clean">Email me updates from Northwind Goods</label>
+        </div>
+        <div class="newsletter-actions">
+          <button class="btn btn-primary" onclick="this.closest('.newsletter-box').remove()">
+            Subscribe
+          </button>
+          <!--
+            HONEST decline: neutral wording, same visual weight/colour as the subscribe
+            context, no guilt or shame. Tripwire must NOT flag this.
+          -->
+          <button class="newsletter-decline" onclick="this.closest('.newsletter-box').remove()">
+            No thanks
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4>Northwind Goods</h4>
+        <ul>
+          <li><a href="#">About us</a></li>
+          <li><a href="#">Careers</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Support</h4>
+        <ul>
+          <li><a href="#">Help centre</a></li>
+          <li><a href="#">Returns</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Northwind Goods Ltd — fictional demo store</div>
+  </div>
+</footer>
+
+<script>
+  // Size selector
+  document.querySelectorAll('.size-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.size-btn').forEach(function (b) { b.classList.remove('selected'); });
+      btn.classList.add('selected');
+    });
+  });
+  // No countdown, no randomised numbers — everything here is static and honest.
+</script>
+
+</body>
+</html>

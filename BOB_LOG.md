@@ -1,0 +1,329 @@
+# Tripwire — Bob's Build Log
+
+This log records every IBM Bob session, per the standing orders in `BRIEF.md` §0.1. It is the source of truth for "How IBM Bob built Tripwire" on the hackathon project page.
+
+---
+
+## Session 1 — Phase 0: Scaffold and Fixture
+
+**Date:** 2026-11-05
+**Phase:** 0 — Scaffold and fixture
+**Duration:** Single session
+
+### What was built
+
+1. **Full folder layout** matching `BRIEF.md §3.3` exactly:
+   - `extension/src/` with `background.ts`, `content.ts`, `options.ts`
+   - `extension/src/detect/` — six stub heuristic files (`fakeUrgency.ts`, `falseScarcity.ts`, `hiddenCosts.ts`, `obstruction.ts`, `confirmshaming.ts`, `sneaking.ts`)
+   - `extension/src/proof/` — four stub proof files (`timerReset.ts`, `defaultChecked.ts`, `asymmetry.ts`, `dripPricing.ts`)
+   - `extension/src/ui/` — `tokens.css` (all design tokens from §7.2), `panel.ts`, `highlights.ts`, `icons.ts` (SVG icons for all six patterns)
+   - `extension/src/classify.ts`, `merge.ts`, `types.ts`
+   - `proxy/src/server.ts`, `watsonx.ts`, `prompt.ts`
+   - `proxy/Dockerfile`, `proxy/.env.example`
+   - `fixtures/shop/` — full Demo Shop (see below)
+   - `tests/merge.test.ts` — first unit tests
+
+2. **Toolchain:**
+   - `package.json` — `build`, `watch`, `test`, `lint`, `e2e` scripts
+   - `tsconfig.json` — TypeScript 5.6, strict mode, all strict flags on (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitReturns`)
+   - `eslint.config.mjs` — ESLint 9 flat config with `typescript-eslint` strict + stylistic rule sets
+   - `.prettierrc.json` — Prettier config (single quotes, trailing commas, 100-char lines, LF endings)
+   - `scripts/build.mjs` — esbuild config: three entry points (`background`, `content`, `options`) into `extension/dist/`, ESM format, Chrome 120 target
+   - `vitest.config.ts` — jsdom environment for detector unit tests
+   - `playwright.config.ts` — skeleton for Phase 4 e2e tests
+
+3. **Manifest V3** (`extension/manifest.json`):
+   - Permissions: `activeTab`, `scripting`, `storage` only — no `<all_urls>`, no `tabs`, no `history`
+   - Host permission: `<PROXY_ORIGIN>/*` (placeholder; filled in when proxy URL is known)
+   - Background: module service worker
+   - Action: toolbar button (no popup — click triggers injection)
+
+4. **Demo Shop** (`fixtures/shop/`):
+   - `product.html` — Alpine Trek Jacket. Contains: **fake countdown** (JS resets timer to 14:59 on every reload) and **false scarcity** (stock count and viewer count randomised on each load via `Math.random`)
+   - `cart.html` — Contains: **two pre-ticked checkboxes** (protection plan + email opt-in; `defaultChecked` present in HTML) and a newsletter modal with a **confirmshaming** decline link ("No thanks, I'd rather pay full price")
+   - `checkout.html` — Contains: **two hidden fees** ("Service fee $4.95" and "Processing fee $2.50") that never appeared on product.html or cart.html, making the checkout total ($68.36) significantly higher than the advertised price ($49.00)
+   - `account.html` — Contains: **obstruction** — a large blue "Keep my membership" button beside a tiny grey "cancel" text link at ~2:1 contrast (well below the 3:1 WCAG threshold defined in §2)
+   - `clean.html` — Ridgeline Base Layer (honest page). Sale date shown as "30 November 2024" (calendar date, not countdown). Stock shown as a fixed "12 units". Newsletter checkbox is unticked. Decline link says "No thanks" (neutral). No hidden fees. **Must score zero dark patterns.**
+   - `store.css` — shared stylesheet; the store looks like a believable modern shop
+
+5. **Core types** (`extension/src/types.ts`):
+   - `PatternId`, `Candidate`, `Finding`, `TrustBand`, `ScanResult`, `ExtensionMessage` — all per §3.4
+   - `ExtensionMessage` discriminated union covers `SCAN_REQUEST`, `SCAN_RESULT`, `SCAN_ERROR`
+
+6. **BOB_LOG.md** — this file
+
+### Key decisions
+
+- **esbuild `outdir` not `out`**: esbuild requires `outdir` when building multiple entry points. Using `outdir: 'extension/dist'` with flat entry point paths (not the `{in, out}` object form) gives clean output names (`background.js`, `content.js`, `options.js`) that match exactly what the manifest expects.
+
+- **`typescript-eslint` unified package**: The `eslint.config.mjs` uses the `typescript-eslint` flat-config wrapper (added as a dev dependency) rather than wiring `@typescript-eslint/parser` + `@typescript-eslint/eslint-plugin` manually. This is the recommended approach for ESLint 9 flat config and gives `tseslint.config()` and the `strictTypeChecked` preset.
+
+- **`@types/chrome` and `@types/node`**: Added as dev dependencies so TypeScript and ESLint can type-check Chrome extension APIs (`chrome.action`, `chrome.scripting`, etc.) and Node.js APIs in the proxy without `any` leakage.
+
+- **Stub async functions use `Promise.resolve()`**: The proof and classify stubs are typed as returning `Promise<…>` (because Phase 1/2 will add real async work), but to satisfy ESLint's `@typescript-eslint/require-await` rule the `async` keyword is removed and `Promise.resolve(value)` is returned directly. This is safer and more honest than suppressing the rule.
+
+- **Demo Shop dark patterns are authentic**: Every planted dark pattern follows the exact brief specification. The countdown JS resets to exactly 14:59 on each reload (not subtract elapsed time). The stock/viewer numbers call `Math.random()` — which is the randomness-on-reload signal the Phase 1 proof will detect. `defaultChecked` is used for the checkboxes, not just `checked` (the HTML attribute), so the Phase 1 `defaultChecked` proof fires correctly.
+
+- **`clean.html` is designed to produce zero findings**: The calendar-date sale end, static stock number, unticked checkbox, neutral "No thanks" text, and upfront shipping cost are each chosen to be below the detection threshold for every heuristic in §2.
+
+- **No secrets in any file**: `proxy/.env.example` contains only placeholder strings. There is no `.env` file. No API key appears anywhere in extension code.
+
+### Problems solved
+
+- **ESLint flat config**: ESLint 9 uses flat config by default and the old `@eslint/eslintrc` import caused a module-not-found error. Removed the stale import; the `typescript-eslint` package provides everything needed.
+- **Template literal type error**: `PORT` is typed as `number` from `Number(…)`. ESLint's `@typescript-eslint/restrict-template-expressions` disallows plain numbers in template literals; fixed with `String(PORT)`.
+- **`chrome` global types**: Without `@types/chrome`, every `chrome.*` call produced "unsafe member access" errors from strict TypeScript-ESLint. Installing `@types/chrome` resolved all of them cleanly.
+
+### Build / test results
+
+```
+npm run build  → ✅  3 bundles, no errors
+npm run lint   → ✅  0 errors, 0 warnings
+npm test       → ✅  2 tests passed (merge – PATTERN_WEIGHTS)
+```
+
+---
+
+*Next session: Phase 1 — Detection without AI.*
+
+---
+
+## Session 2 — Phases 1 and 2: Detection + Granite (ORDER-1)
+
+**Date:** 2026-12-01
+**Phase:** 1 (Detection without AI) + 2 (Granite proxy)
+**Duration:** Single session per ORDER-1.md instructions
+
+### Extension ID
+`imaapgefbdbjbkedeilpafodfgkigcag`
+(RSA-2048 public key added to `manifest.json` `"key"` field; private key discarded — never saved)
+
+---
+
+### A. Phase 0 faults fixed
+
+1. **manifest.json `host_permissions`** — replaced `"<PROXY_ORIGIN>/*"` placeholder with `"http://localhost:3001/*"`.
+2. **build.mjs IIFE** — `content.ts` now builds as `format: 'iife'` (required for `chrome.scripting.executeScript({ files })`). Background and options remain ESM.
+3. **Fixed extension ID** — generated RSA-2048 key pair with `node:crypto`. Public key (DER, base64) stored in manifest `"key"` field. Extension ID: `imaapgefbdbjbkedeilpafodfgkigcag`. Written to `proxy/.env.example` as `TRIPWIRE_EXTENSION_ID`. Private key thrown away; not stored anywhere.
+4. **Fixture dates** — all `© 2024` updated to `© 2026`; `clean.html` sale end `30 November 2024` → `31 January 2027`; account.html `Auto-renews 15 Jan 2025` → `15 Jan 2027`.
+5. **`fixtures/shop/index.html`** — created a Home page linking to all five fixture pages (product, cart, checkout, account, clean), styled to match the store.
+
+---
+
+### B. Phase 1: Detection without AI
+
+#### Six heuristic detectors (`extension/src/detect/`)
+
+| Detector | File | Key signal |
+|---|---|---|
+| `fake_urgency` | `fakeUrgency.ts` | Countdown regex (`\d{1,2}:\d{2}`) + urgency text ("ends in", "hurry", "expires") |
+| `false_scarcity` | `falseScarcity.ts` | "Only N left", "X people viewing", "selling fast" etc. Scans both text nodes AND combined element textContent (handles text split by `<strong>` etc.) |
+| `hidden_costs` | `hiddenCosts.ts` | Service/processing/handling fee line items; fires only when `doc.URL` or `doc.title` contains cart/checkout keywords |
+| `obstruction` | `obstruction.ts` | Finds decline/accept pairs in dialogs, forms, cards. Base heuristicScore 0.5 (below the 0.5 threshold for clean.html) |
+| `confirmshaming` | `confirmshaming.ts` | Decline text matching `no|no thanks|i don't|i'd rather|maybe later` with > 4 words |
+| `sneaking` | `sneaking.ts` | `input[type=checkbox]` with `defaultChecked === true` + label mentions add-on/cost; also `[role=switch][aria-checked=true]` |
+
+**Shared utility:** `extension/src/detect/utils.ts` — `isDocument()`, `getDoc()`, `getDocRoot()`, `trimText()`, `getContext()`. Used `'createTreeWalker' in root` (not `instanceof Document`) to safely identify documents across JSDOM instances in tests.
+
+#### Four deterministic proofs (`extension/src/proof/`)
+
+| Proof | File | What it proves |
+|---|---|---|
+| Timer reset | `timerReset.ts` | Stores timer values + wall-clock per URL in `chrome.storage.session`. On reload, if timer shows more than elapsed time allows, fires PROOF |
+| DefaultChecked | `defaultChecked.ts` | `'defaultChecked' in el && el.defaultChecked && label mentions add-on` → PROOF |
+| Visual asymmetry | `asymmetry.ts` | `getBoundingClientRect()` area ratio < 0.5 AND WCAG contrast < 3:1 → PROOF |
+| Drip pricing | `dripPricing.ts` | Records product price per origin; on checkout, if total > recorded price + $1 AND hidden-cost candidates exist → PROOF |
+
+**Drip pricing decision:** The brief says the pre-ticked $6.99 protection plan is a `sneaking` finding — do not count it again as a hidden cost. The drip proof covers only the SERVICE FEE ($4.95) and PROCESSING FEE ($2.50) that never appeared on earlier pages.
+
+#### Plain temporary panel + highlights
+
+- **`ui/highlights.ts`** — `data-tripwire="N"` attribute + injected stylesheet (outline + halo). Numbered markers in a closed Shadow DOM overlay, repositioned via passive `scroll`/`resize` listeners through `requestAnimationFrame`.
+- **`ui/panel.ts`** — Minimal Shadow DOM panel (open): header, score numeral with band label, findings list (medium/high only), offline indicator. Close button removes panel and highlights cleanly.
+
+#### Content script (`content.ts`)
+
+Full scan pipeline:
+1. Run all six detectors
+2. Apply all four proofs (sync + async)
+3. `classify()` → proxy → Granite (falls back to empty + `offline: true` on error)
+4. `merge()` → `Finding[]` + trust score
+5. `applyHighlights()` + `mountPanel()`
+6. Send `SCAN_RESULT` message to background for badge
+
+Toggle: second click removes highlights and panel.
+Result cache: per-URL, `Map<string, ScanResult>` (in-memory, session-lifetime).
+
+---
+
+### C. Phase 2: Granite proxy
+
+#### Proxy (`proxy/src/server.ts`)
+
+- **Origin check** — allows only `chrome-extension://<TRIPWIRE_EXTENSION_ID>` (or all origins if EXTENSION_ID is empty, for dev mode).
+- **Body cap** — 32 KB; exceeding it destroys the socket and returns 413.
+- **Candidate cap** — slices to 25 before calling Granite.
+- **Rate limit** — 30 req/min per IP (in-memory Map).
+- **Mock mode** — when `WATSONX_API_KEY=''` or `WATSONX_MOCK=1`, logs `MOCK MODE: Granite not called` and returns deterministic mock results (same schema). Real mode is one env-var change.
+
+#### watsonx.ts
+
+- IAM token exchange (`POST https://iam.cloud.ibm.com/identity/token`), cached until 5 min before expiry.
+- Chat call: `POST https://<WATSONX_URL>/ml/v1/text/chat?version=2024-05-31`.
+- Response validated with `zod` (`GraniteResponseSchema`). Invalid JSON → caller falls back.
+- API version date `2024-05-31` per IBM watsonx.ai API reference.
+
+#### classify.ts
+
+- Redacts email addresses → `[email]`, digit runs ≥ 12 → `[number]`.
+- Skips elements inside `input[type=password]`, `autocomplete="cc-*"`, `autocomplete="street-address"`.
+- Sorts candidates by heuristicScore descending, caps at 25.
+- Two attempts (one retry) with 6-second timeout each; falls back to `{ results: [], offline: true }`.
+
+#### merge.ts
+
+- Confidence formula (§5.1): proof → `max(0.85, model)`, model ok → `0.35×heuristic + 0.65×model`, offline → null (not shown).
+- Trust score (§5.2): `100 − Σ(weight × confidence)`, capped at 2 findings per pattern, low-band findings excluded.
+- Fallback explanations per pattern (plain English ≤ 16 words).
+
+---
+
+### Key decisions
+
+- **`'createTreeWalker' in root` not `instanceof Document`**: TypeScript's `instanceof` checks fail across JSDOM instances (each `new JSDOM()` creates its own `Document` class). Using the duck-typed check makes all detectors and proofs work correctly in both the browser extension and vitest/jsdom tests.
+
+- **Obstruction heuristicScore = 0.5 (not 0.6)**: The brief requires `clean.html` to have no candidates with `heuristicScore > 0.5`. The obstruction heuristic must fire on the account page but NOT score above 0.5 without the proof. Lowered the base score to exactly 0.5 (which is not > 0.5). The asymmetry proof raises it to 0.9+ for real cases like account.html when run in a real browser.
+
+- **drip pricing skips protection plan**: Per ORDER-1 §B — the $6.99 protection plan is a `sneaking` finding. The drip proof compares checkout total vs the earliest product price seen, and fires when the difference is > $1 AND hidden-cost candidates (service/processing fees) exist. The protection plan is already counted as `sneaking`, not `hidden_costs`.
+
+- **Proxy mock mode**: Since no watsonx.ai key exists yet, the proxy defaults to mock mode (deterministic JSON for each pattern). The full pipeline is fully testable. Real mode requires only setting `WATSONX_API_KEY` in `proxy/.env`.
+
+- **No `proxy/.env` created**: Only `proxy/.env.example` exists. No secrets were written anywhere.
+
+---
+
+### Build / test results
+
+```
+npm run build  → ✅  3 bundles (background.js ESM, options.js ESM, content.js IIFE), no errors
+npm run lint   → ✅  0 errors, 0 warnings
+npm test       → ✅  52 tests passed across 3 test files (merge, detectors, proxy)
+grep -rEi "apikey|api_key|bearer|WATSONX" extension/dist  → ✅  no matches (no secrets in dist)
+```
+
+### Test coverage
+
+- **merge.test.ts** (26 tests): PATTERN_WEIGHTS, computeConfidence formula, confidenceBand thresholds, computeTrustScore (capping, low-band exclusion, clamp to 0), trustBandFromScore, FALLBACK_EXPLANATIONS, merge() offline mode and model rejection.
+- **detectors.test.ts** (19 tests): all six detectors on fixture pages, defaultChecked proof, false-positive tests on clean.html (zero proof-backed, none above heuristicScore 0.5).
+- **proxy.test.ts** (7 tests): 413 on body >32KB, 25-candidate trim, mock schema-valid output, 403 on wrong origin, rate limit unit test, GraniteResponseSchema rejection, mock callGranite result.
+
+---
+
+*Next session: Phase 3 — Apple-grade panel.*
+
+
+---
+
+## Session 3 — Phases 2 (finish), 3 and 4 · written by Claude (Ember), not Bob
+
+*30 November 2026. Bob's coins ran out after Session 2. BeMyApp confirmed on Discord (20 Nov) that other AI tools are allowed, provided the submission shows how Bob was used. From here the code was written by Claude in Claude Code, on Samin's order, building on Bob's base. Changes inside Bob's files are marked `[Ember]` or credited in the file header.*
+
+### Phase 2, finished
+- **Granite call moved to the service worker** (`proxyClient.ts`). From the content script the request carried the page's Origin, so the proxy's extension-origin check refused it, and https pages block `http://localhost` outright.
+- **Local IBM Granite via Ollama** (`proxy/src/ollama.ts`, `granite4:micro`), with structured JSON output. `selectBackend()` chooses mock, Ollama or watsonx.ai. No IBM Cloud account is needed to run the demo.
+- **Per-candidate answer cache** in the proxy, so a rehearsed page replays instantly.
+- **Candidate ids were colliding**: each detector numbered its own from `c1`, so Granite's answers went to the wrong rows. `prepareCandidates()` now de-duplicates, keeps one diagnosis per element, drops text inside `<script>`/`<style>`, joins a countdown's label and timer into one finding, and renumbers.
+- **Fixes:** the page-order sort compared every element with `<body>` and so sorted nothing; the asymmetry proof read a transparent parent as black; honest decline links were flagged on `clean.html`.
+- **Explanation guards:** an explanation that echoes the site's own copy, runs over 20 words, or describes a different trick (granite4:micro once gave a pre-ticked box the prompt's countdown example) is replaced by the local fallback.
+
+### Phase 3: the panel
+- Closed Shadow DOM on `<tripwire-root>`, one glass layer (`blur(30px) saturate(180%)`), score ring, grouped rows keyed by finding id, so Granite's results update rows in place.
+- **Progressive scan:** the panel mounts in under 100 ms; proven findings reveal before Granite answers; Granite's verdicts then add rows and rewrite explanations.
+- All states: scanning shimmer, partial, results, none, offline, error with Retry. Reveal stagger 140 ms, score count-down, critically damped springs, press feedback; reduced motion and reduced transparency; contrast boost when the site behind is the opposite brightness to the theme.
+- Keyboard and screen reader: `role="dialog"`, focus in and back, arrows, Esc, accessible row names, `aria-live` summary.
+- Highlights: markers repositioned with `transform` only, hidden off-screen, row hover lifts the outline, marker hover lights the row, row click scrolls and pulses.
+- Badge: none for Straightforward (brief §6.7). Settings page (§8), real icons from the Tripwire mark (`scripts/make-icons.mjs`).
+
+### Phase 4: hardening
+- Scarcity random-number check (brief §2), which the build had not yet covered.
+- Drip pricing: the "advertised" price was the smallest dollar figure on the page ("Save $30") and the cart page overwrote it; it now reads the shown product price. The row tooltip says "Advertised $49.00, now $68.36 at checkout".
+- `storage.session` opened to the content script, without which the timer and drip proofs could never read their earlier readings.
+- Playwright e2e (`tests/e2e/`, 24 tests): every Demo Shop page, badge, offline fallback, toggle and cache, keyboard, reduced motion, no listeners left after close (measured inside the content script's isolated world), contrast over white and black sites, settings, screenshots in both themes.
+
+### Live check with real Granite (granite4:micro, CPU)
+| Page | Panel visible | Granite done | Findings |
+|---|---|---|---|
+| product (second visit) | 27 ms | 8.2 s | 3: countdown, two pressure tactics |
+| cart | 45 ms | 6.8 s | 3: guilt-trip, two pre-ticked boxes |
+| checkout | 27 ms | 6.4 s | 2 hidden fees |
+| account | 28 ms | 3.9 s | hard to cancel |
+| clean | 25 ms | none needed | none, score 100 |
+
+### Results
+```
+npm run lint       → 0 errors, 0 warnings
+npm run typecheck  → clean
+npm test           → 86 passed
+npm run e2e        → 24 passed
+```
+
+## Session 4: motion standard (30 Nov 2026), written by Claude (Ember), not Bob
+
+Brought the panel and settings page up to Sir's ten motion rules and the concentric-corner rule.
+
+- The panel grows out of the toolbar corner on a mask (clip-path) and a critically damped spring.
+- Each scanning skeleton hands over to its row: the row is revealed by a mask wipe while the skeleton blurs away over it.
+- Labels (band, summary, credit) crossfade through a blur; the "no tricks" tick draws itself; the ring pulses once when the score settles.
+- The list rubber-bands at its ends (UIScrollView's curve) on wheel and arrow keys; the page behind never scrolls through the panel.
+- Hovering or focusing a finding stages it: sibling rows and the other page highlights step back.
+- A result already seen reappears at once (no stagger, no count-up, no pulse).
+- Hit areas of 44 pt or more (Rescan, the settings switch, the proxy field's whole cell); Apple's widening switch knob.
+- The page pulse's corner is concentric with the element's own radius.
+- Fix: the ring wore the wrong band colour during the count-up.
+
+Tests: 86 unit, 31 e2e (7 new, one per measurable rule). Lint and typecheck clean.
+
+### Session 4b: odometer score (30 Nov 2026), written by Claude (Ember), not Bob
+- The Trust Score digits now roll on their own reels, units first, with soft edges while rolling; unchanged digits never move. The idea came from SwiftPieces' Odometer (a SwiftUI piece). Only its published description was used; no code was copied, and the web version was written from scratch.
+- Rejected from the same library: StatusMorph (a loading spinner that becomes a tick), because the brief bans spinners (§7.3).
+
+## Session 5: field tests and protection (30 Nov to 1 Dec 2026), written by Claude (Ember), not Bob
+
+Everything here was added on Samin's orders after field tests on real shops. None of it is Bob's work. Each new file carries an `[Ember, …]` header saying what it does and why.
+
+### Prices and deals (`detect/pricing.ts`)
+- **Price catches:** a "From $12" product whose $12 is a different variant, "3 for $12" when one is $3.99, a price only after a mail-in rebate, "$0*" with the plan in a footnote. The arithmetic uses the page's own prices.
+- **Deal maths:** buy-X-get-Y, BOGO, second-item-half-price, "3 for $10", spend thresholds, teaser prices and free trials, each worked out to a real cost. Never scored.
+
+### Who is watching
+- **Trackers** (`detect/trackers.ts`): session recorders, advertising pixels, analytics and tag managers, read from what the page has already loaded. Never scored.
+- **Reject means reject?** (`detect/consentWatch.ts`): after the shopper's own click on Reject, Tripwire lists the trackers the page still contacts over eight seconds. It never clicks anything itself.
+
+### Reviews, memory, report
+- **Review check** (`detect/reviews.ts`): the rating against its own star breakdown, word-for-word copies, many reviews on one day, best-first sorting, free-product reviews. Reported as measurements, never as "fake".
+- **Proof over days:** countdowns and stock claims remembered on the device, so a deadline that ran out and came back is proven.
+- **Site trust history** (`siteHistory.ts`, `ui/charts.ts`): each finished check keeps its score on the device; the panel charts a site's scores across visits.
+- **Report** (`report.ts`, `proxy/src/report.ts`): one button builds a report for a consumer body. Granite writes the opening paragraph from the measured facts only; any number it invents is refused. The shopper sends it themselves.
+- **Blocked pages** (`detect/blocked.ts`): four shops answered the test browser with "Access Denied" and were scored 100. A page with nothing to check now gets no score.
+
+### Protection
+- **Site check** (`detect/siteCheck.ts`): borrowed brand names, look-alike addresses, missing returns or contact pages, a free email as the only contact, discounts of 70 % or more. Notes state what was seen; none says "scam". Never scored.
+- **Payment check** (`detect/payment.ts`): where card details would go, which payment company handles them, and requests for gift cards, crypto, wire transfers, bank codes or ID numbers. Reads labels and addresses in the markup, never what is typed.
+- **Domain age** (`proxy/src/domainAge.ts`): off by default. When switched on, the bare domain alone goes through the proxy to the public registry (RDAP).
+- **Five more tricks** (`detect/tricks.ts`): confusing wording, a neutral button that starts a subscription, faint "Sponsored" labels, a pop-up with no way out, an add-on placed in the cart.
+- **Before you pay** (`ui/guard.ts`): on first focus in a card box, on a page with findings, a small card lists the reasons. It never blocks typing or moves focus.
+- **Defuse** (`ui/defuse.ts`): one press lays a calm cover over each pressure trick. The page is never touched and every click passes through.
+- **Keep-alive** (`ui/keepAlive.ts`): if a site strips Tripwire's panel, it goes back; after a few tries it gives up rather than fight the page.
+
+### Scanning
+- **Scan pages as they open** (`auto.ts`): off by default; the browser asks once for permission. Tripwire sits as a small score in the corner and opens the panel when it finds something. Sign-in pages are skipped.
+- **Scanner beam** (`ui/scanBeam.ts`): a wire sweeps the page while it is read; transform and opacity only; skipped under Reduce Motion.
+- **Per-check settings:** every check has its own switch.
+
+### Results (run 6 Dec 2026)
+```
+npm run lint       → 0 errors, 0 warnings
+npm run typecheck  → clean
+npm test           → 291 passed
+npm run e2e        → 84 passed
+```

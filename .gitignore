@@ -1,0 +1,23 @@
+node_modules/
+extension/dist/
+proxy/dist/
+
+# Secrets — never commit
+proxy/.env
+.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
+.idea/
+
+# Test artefacts
+coverage/
+playwright-report/
+test-results/
+
+# Internal working plan — not for the public repo
+plan.md

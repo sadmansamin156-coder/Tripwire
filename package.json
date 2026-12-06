@@ -1,0 +1,42 @@
+{
+  "name": "tripwire",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Tripwire – dark-pattern detector Chrome extension",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint 'extension/src/**/*.ts' 'proxy/src/**/*.ts' --max-warnings 0",
+    "lint:fix": "eslint 'extension/src/**/*.ts' 'proxy/src/**/*.ts' --fix",
+    "format": "prettier --write '**/*.{ts,json,css,html,md}'",
+    "format:check": "prettier --check '**/*.{ts,json,css,html,md}'",
+    "e2e": "playwright test",
+    "proxy": "node scripts/build-proxy.mjs && node --env-file-if-exists=proxy/.env proxy/dist/server.js",
+    "build:proxy": "node scripts/build-proxy.mjs",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "@types/chrome": "^0.3.7",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.6",
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "@vitest/coverage-v8": "^2.0.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.0.0",
+    "jsdom": "^25.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^2.0.0"
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

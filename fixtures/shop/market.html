@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Swapline — second-hand marketplace (field-test fixture)</title>
+  <link rel="stylesheet" href="store.css">
+  <!--
+    [Ember, 30 Nov 2026] Built from the field test on a real marketplace, where
+    Tripwire flagged seven "Hard to cancel" rows, six of them identical.
+    What is here, and what Tripwire must report:
+      - Three closed <dialog>s, a display:none modal and an aria-hidden drawer, each
+        with a Cancel beside a Confirm/Save. Never on screen: no finding.
+      - One open, honest dialog: Cancel and Confirm are the same size and colour.
+        Measured as fair: no finding.
+      - The same guilt-trip link on three listing cards. One trick: one row.
+  -->
+  <style>
+    .pair { display: flex; gap: 12px; margin-top: 16px; }
+    .pair button { font: inherit; font-size: 15px; padding: 12px 24px; border-radius: 10px; border: 1px solid #222; background: #fff; color: #111; }
+    .ghost-modal { display: none; }
+    .country { position: fixed; right: 24px; bottom: 24px; width: 320px; padding: 20px; background: #fff; border: 1px solid #ddd; border-radius: 14px; margin: 0; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+    .card a.shame { display: block; margin-top: 10px; font-size: 13px; color: #555; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>Search results</h1>
+    <div class="cards">
+      <div class="card"><h2>Cedar eau de parfum, 100 ml</h2><p>$42</p><button class="btn">Buy now</button>
+        <a class="shame" href="#">No thanks, I'd rather pay full price elsewhere</a></div>
+      <div class="card"><h2>Vetiver eau de toilette, 50 ml</h2><p>$28</p><button class="btn">Buy now</button>
+        <a class="shame" href="#">No thanks, I'd rather pay full price elsewhere</a></div>
+      <div class="card"><h2>Oud extrait, 30 ml</h2><p>$55</p><button class="btn">Buy now</button>
+        <a class="shame" href="#">No thanks, I'd rather pay full price elsewhere</a></div>
+    </div>
+  </main>
+
+  <dialog><p>Remove this item from favourites?</p><div class="pair"><button>Cancel</button><button>Confirm</button></div></dialog>
+  <dialog><p>Report this listing?</p><div class="pair"><button>Cancel</button><button>Confirm</button></div></dialog>
+  <dialog><p>Delete saved search?</p><div class="pair"><button>Cancel</button><button>Save</button></div></dialog>
+  <div class="ghost-modal" role="dialog"><p>Change size</p><div class="pair"><button>Cancel</button><button>Save</button></div></div>
+  <div class="drawer" aria-hidden="true"><div class="pair"><button>Cancel</button><button>Continue</button></div></div>
+
+  <dialog class="country" open>
+    <p><strong>Where do you live?</strong></p>
+    <div class="pair"><button>Cancel</button><button>Confirm</button></div>
+  </dialog>
+</body>
+</html>

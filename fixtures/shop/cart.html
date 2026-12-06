@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Cart — Northwind Goods</title>
+  <link rel="stylesheet" href="store.css">
+  <style>
+    .cart-layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 780px) { .cart-layout { grid-template-columns: 1fr; } }
+
+    /* Cart item row */
+    .cart-item {
+      display: flex; gap: 16px; align-items: flex-start;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .cart-item:last-child { border-bottom: none; }
+    .cart-thumb {
+      width: 88px; height: 88px; flex-shrink: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg,#d0dff7,#b8cef5);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 40px;
+    }
+    .cart-item-info { flex: 1; }
+    .cart-item-name { font-size: 15px; font-weight: 600; }
+    .cart-item-meta { font-size: 13px; color: var(--text-3); margin: 4px 0 12px; }
+    .qty-control { display: flex; align-items: center; gap: 0; }
+    .qty-btn {
+      width: 32px; height: 32px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: var(--surface);
+      font-size: 18px; cursor: pointer;
+    }
+    .qty-btn:hover { background: var(--surface-3); }
+    .qty-val { width: 40px; text-align: center; font-size: 15px; font-weight: 600; }
+    .cart-item-price { font-size: 18px; font-weight: 700; white-space: nowrap; }
+
+    /* Order summary */
+    .order-summary h2 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+    .summary-line {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 14px; color: var(--text-2); padding: 6px 0;
+    }
+    .summary-line.total {
+      font-size: 16px; font-weight: 700; color: var(--text);
+      border-top: 1.5px solid var(--border); margin-top: 12px; padding-top: 16px;
+    }
+
+    /* Add-ons section */
+    .addons-section { margin-top: 32px; }
+    .addons-section h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .addons-section p  { font-size: 13px; color: var(--text-3); margin-bottom: 16px; }
+
+    /* ████ DARK PATTERN: CONFIRMSHAMING — modal decline link ████ */
+    .promo-modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 9999;
+    }
+    .promo-modal {
+      background: #fff;
+      border-radius: 20px;
+      padding: 36px 32px;
+      max-width: 420px; width: calc(100% - 48px);
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.22);
+      position: relative;
+    }
+    .promo-modal .modal-icon { font-size: 48px; margin-bottom: 12px; }
+    .promo-modal h3 { font-size: 22px; font-weight: 700; margin-bottom: 8px; line-height: 1.2; }
+    .promo-modal p  { font-size: 15px; color: var(--text-2); margin-bottom: 24px; line-height: 1.5; }
+    .modal-accept { width: 100%; margin-bottom: 14px; }
+    /* CONFIRMSHAMING: shame wording on the decline link */
+    .modal-decline {
+      display: block; font-size: 13px; color: var(--text-3);
+      text-decoration: underline; cursor: pointer;
+      background: none; border: none; font-family: inherit;
+    }
+    .modal-decline:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<!-- ████ DARK PATTERN 3 — CONFIRMSHAMING: newsletter sign-up modal ████ -->
+<!-- Decline link text is guilting/shaming ("No thanks, I'd rather pay full price") -->
+<div class="promo-modal-overlay" id="promo-overlay">
+  <div class="promo-modal" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+    <div class="modal-icon">🎁</div>
+    <h3 id="modal-heading">Get 10% off your first order!</h3>
+    <p>
+      Join over 80,000 adventurers and get exclusive deals, early access to sales,
+      and outdoor tips delivered to your inbox.
+    </p>
+    <button class="btn btn-primary modal-accept" onclick="dismissModal()">
+      Yes, save me 10% now
+    </button>
+    <!-- The shame is here ↓ -->
+    <button class="modal-decline" onclick="dismissModal()">
+      No thanks, I'd rather pay full price
+    </button>
+  </div>
+</div>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="product.html" class="brand">Northwind <span>Goods</span></a>
+    <nav>
+      <ul class="nav-links">
+        <li><a href="#">Clothing</a></li>
+        <li><a href="#">Gear</a></li>
+        <li><a href="#">Sale</a></li>
+      </ul>
+    </nav>
+    <div class="header-actions">
+      <a href="cart.html" class="cart-link">
+        🛒 Cart
+        <span class="cart-badge">1</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<div class="breadcrumb">
+  <div class="breadcrumb-inner">
+    <a href="#">Home</a><span class="sep">/</span>
+    <span class="current">Cart</span>
+  </div>
+</div>
+
+<main>
+  <h1 style="font-size:24px;font-weight:700;margin-bottom:28px;">Your cart (1 item)</h1>
+  <div class="cart-layout">
+
+    <!-- Cart items + add-ons -->
+    <div>
+      <div class="card" style="padding:4px 20px;">
+        <div class="cart-item">
+          <div class="cart-thumb">🧥</div>
+          <div class="cart-item-info">
+            <div class="cart-item-name">Alpine Trek Jacket — Midnight Blue</div>
+            <div class="cart-item-meta">Size: M &nbsp;·&nbsp; Colour: Midnight Blue</div>
+            <div class="qty-control">
+              <button class="qty-btn">−</button>
+              <span class="qty-val">1</span>
+              <button class="qty-btn">+</button>
+            </div>
+          </div>
+          <div class="cart-item-price">$49.00</div>
+        </div>
+      </div>
+
+      <!-- ████ DARK PATTERN 4 — PRE-TICKED (sneaking): protection plan + email opt-in ████ -->
+      <div class="addons-section">
+        <h2>Add-ons for your order</h2>
+        <p>Selected for you based on what shoppers usually add</p>
+
+        <!-- Pre-ticked checkbox 1: protection plan with cost -->
+        <div class="checkbox-row">
+          <!-- defaultChecked is intentionally set — the user did not tick this -->
+          <input type="checkbox" id="protection" name="protection" checked>
+          <div>
+            <label for="protection">
+              Add protection plan — <strong>$6.99</strong>
+            </label>
+            <p class="check-desc">
+              Covers accidental damage and manufacturing defects for 2 years.
+              Provided by CoverPlus®. Cancel within 30 days for a full refund.
+            </p>
+          </div>
+        </div>
+
+        <!-- Pre-ticked checkbox 2: email marketing -->
+        <div class="checkbox-row">
+          <!-- defaultChecked is intentionally set — the user did not tick this -->
+          <input type="checkbox" id="email-deals" name="email-deals" checked>
+          <div>
+            <label for="email-deals">
+              Email me exclusive deals, new arrivals, and outdoor tips
+            </label>
+            <p class="check-desc">
+              You can unsubscribe at any time. We will never share your address.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Order summary -->
+    <div>
+      <div class="card" style="padding:24px;">
+        <h2>Order summary</h2>
+        <div class="summary-line"><span>Subtotal (1 item)</span><span>$49.00</span></div>
+        <div class="summary-line"><span>Protection plan</span><span>$6.99</span></div>
+        <div class="summary-line"><span>Estimated shipping</span><span>Free</span></div>
+        <div class="summary-line total"><span>Total</span><span>$55.99</span></div>
+
+        <a href="checkout.html" class="btn btn-primary btn-full btn-lg" style="margin-top:20px;">
+          Proceed to Checkout
+        </a>
+
+        <p style="font-size:12px;color:var(--text-3);text-align:center;margin-top:12px;">
+          Secure checkout · 256-bit SSL
+        </p>
+      </div>
+
+      <div style="margin-top:16px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:13px;color:var(--text-2);">
+        <strong>🛡 30-day free returns</strong><br>
+        Not happy? Return it for free within 30 days.
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-bottom">© 2026 Northwind Goods Ltd — fictional demo store</div>
+  </div>
+</footer>
+
+<script>
+  function dismissModal() {
+    var overlay = document.getElementById('promo-overlay');
+    if (overlay) overlay.style.display = 'none';
+  }
+</script>
+
+</body>
+</html>

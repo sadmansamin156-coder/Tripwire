@@ -108,4 +108,14 @@ export const icons = {
   history: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <path d="M2 13.5h12M2.5 10.5l3-3 2.5 2 5-5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
+
+  /** brief, clear – a tick [Ember, 6 Dec 2026] */
+  stateClear: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="m3.5 8.4 3 3 6-6.6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+
+  /** brief, note – a dot [Ember, 6 Dec 2026] */
+  stateNote: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <circle cx="8" cy="8" r="3" fill="currentColor"/>
+  </svg>`,
 } as const;

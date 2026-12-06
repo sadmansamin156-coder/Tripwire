@@ -122,8 +122,10 @@ export function panel(page: Page) {
     sheet: root.locator('.sheet'),
     sheetStatus: root.locator('.sheet-status'),
     reportDoc: root.locator('.doc'),
-    stats: root.locator('.stats dd'),
-    statLabels: root.locator('.stats dt'),
+    // [Ember, 6 Dec 2026] The buyer's brief, in place of the stat strip.
+    brief: root.locator('.brief-row'),
+    briefRow: (key: string) => root.locator(`.brief-row[data-key="${key}"]`),
+    showAll: root.locator('.all'),
     partsChart: root.locator('.card.parts'),
     rejChart: root.locator('.card.rej-chart'),
     revChart: root.locator('.card.rev-chart'),

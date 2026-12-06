@@ -6,7 +6,8 @@
 // (scanning, partial, results, none, offline, error), springs, reduced motion and
 // transparency, keyboard and screen-reader support.
 // [Ember, 6 Dec 2026] One view switch (main, More, report) through data-view on the
-// panel, so the remaster's later steps have somewhere to put things.
+// panel, so the remaster's later steps have somewhere to put things. The stat strip
+// gives way to the buyer's brief (brief.ts): up to six answers above the findings.
 import { keepAttached } from './keepAlive.js';
 import { guardTookKey } from './guard.js';
 import type { Finding, TrustBand } from '../types.js';
@@ -14,20 +15,13 @@ import { icons } from './icons.js';
 import { KIND_LINE, type Tracker, type TrackerKind } from '../detect/trackers.js';
 import type { RejectView } from '../detect/consentWatch.js';
 import TOKENS from './tokens.css';
-import {
-  barChart,
-  columnChart,
-  moneyTick,
-  secondsTick,
-  statRow,
-  starChart,
-  trendChart,
-} from './charts.js';
+import { barChart, columnChart, moneyTick, secondsTick, starChart, trendChart } from './charts.js';
 import type { TimerView } from '../proof/timerView.js';
 import type { JourneyView } from '../proof/priceJourney.js';
 import type { SiteTrend } from '../siteHistory.js';
 import { formatDay } from '../proof/history.js';
 import { REPORT_CSS, type StarData } from '../report.js';
+import { calmSummary, type BriefRow } from '../brief.js';
 
 const HOST_TAG = 'tripwire-root';
 const STAGGER_MS = 140;
@@ -45,11 +39,21 @@ const TICKS = Array.from({ length: 40 }, (_, i) => {
 }).join('');
 
 export const BAND_LABEL: Record<TrustBand, string> = {
-  straightforward: 'Straightforward',
+  // [Ember, 6 Dec 2026] The top band with something found; see bandLabel().
+  straightforward: 'Low pressure',
   some_pressure: 'Some pressure',
   // [Ember, 1 Dec 2026] The band describes the page, not the company's intent.
   manipulative: 'Heavy pressure',
 };
+
+/** [Ember, 6 Dec 2026] The band as the dial words it. The top band reads "No pressure
+ *  tricks" only when that is true (a score of 100 and nothing found); with a finding
+ *  on the page and a score of 80 to 99 it reads "Low pressure". */
+export function bandLabel(band: TrustBand, score: number, findings: number): string {
+  return band === 'straightforward' && score === 100 && findings === 0
+    ? 'No pressure tricks'
+    : BAND_LABEL[band];
+}
 
 const CONFIDENCE_WORD: Record<Finding['band'], string> = {
   high: 'High',
@@ -123,6 +127,8 @@ export interface PanelView {
   /** [Ember, 1 Dec 2026] The site and payment check, and where to look the site up. */
   safety?: SafetyView[];
   lookups?: LookupLink[];
+  /** [Ember, 6 Dec 2026] The buyer's brief: the answers shown above the findings. */
+  brief?: BriefRow[];
 }
 
 export interface SafetyView {
@@ -340,6 +346,48 @@ ${REPORT_CSS}
 .title { flex: 1; min-width: 0; font-size: var(--tw-size-row-title); font-weight: 600; }
 .conf { flex: none; font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); }
 .expl { font-size: var(--tw-size-row-body); color: var(--tw-label-2); }
+/* [Ember, 6 Dec 2026] What a proof measured, in sight under the explanation. */
+.note { margin-top: 2px; font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
+.note:empty { display: none; }
+/* Three findings show; "Show all" opens the same list in place. */
+.row.over { display: none; }
+.all { display: block; margin: 10px auto 0; font-size: 12px; }
+
+/* [Ember, 6 Dec 2026] The brief: a ledger laid straight on the glass, so it does not
+   read as a second card above the findings. The label is the question, the line the
+   answer; a clear answer sits back in the secondary colour, a note or warning comes
+   forward. State is carried by the glyph's shape as well as its colour. */
+.brief { margin: 0 -8px 10px; }
+.brief-row {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  min-height: 44px; padding: 13px 8px; border: 0; margin: 0; border-radius: 10px;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.brief-row::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: var(--tw-fill); opacity: 0; transition: opacity 120ms ease-out;
+}
+.brief-row:hover::after { opacity: 1; }
+.brief-row > * { position: relative; z-index: 1; }
+.brief > * + * > .brief-row::before, .b-ph + .b-ph::before {
+  content: ''; position: absolute; top: 0; left: 34px; right: 8px;
+  height: 0.5px; background: var(--tw-separator);
+}
+.b-glyph { flex: none; display: grid; width: 16px; height: 16px; margin-top: 1px; color: var(--tw-label-2); }
+.brief-row[data-state='clear'] .b-glyph { color: var(--tw-green); }
+.brief-row[data-state='warning'] .b-glyph { color: var(--tw-red); }
+.b-label { flex: none; width: 62px; font-weight: 600; }
+.b-line {
+  flex: 1; min-width: 0; color: var(--tw-label-2); font-variant-numeric: tabular-nums;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.brief-row:not([data-state='clear']) .b-line { color: var(--tw-label); }
+.b-go { flex: none; margin-top: 4px; color: var(--tw-label-2); opacity: 0.6; }
+.b-ph { height: 44px; align-items: center; padding: 0 8px; }
+.b-ph .dot { width: 16px; height: 16px; }
+.b-ph .bar.short { width: 48px; }
+.b-ph .bar.long { width: 46%; height: 10px; margin-left: 14px; }
 
 /* Rows arrive (§7.4). [Ember] Each row takes its skeleton's place and is revealed by
    a mask wiping down on the chrome spring, while the skeleton blurs away on top of it
@@ -357,18 +405,19 @@ ${REPORT_CSS}
 }
 
 /* Press feedback (§7.4) */
-.row, .close, .text-btn, .tinted {
+.row, .close, .text-btn, .tinted, .brief-row {
   transition: transform 160ms var(--tw-ease-out), opacity 180ms var(--tw-ease-out);
 }
 .row:active, .close:active, .text-btn:active, .tinted:active {
   transform: scale(0.97); transition-duration: 0ms;
 }
+.brief-row:active { transform: scale(0.98); transition-duration: 0ms; }
 
 /* Focus (§7.6) */
 .row:focus-visible, .close:focus-visible, .text-btn:focus-visible, .tinted:focus-visible {
   outline: 2px solid var(--tw-accent); outline-offset: 2px;
 }
-.row:focus-visible { outline-offset: -2px; }
+.row:focus-visible, .brief-row:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: -2px; }
 
 /* [Ember, 30 Nov 2026] Deal maths: an inset-grouped section of its own. */
 .sect {
@@ -405,16 +454,13 @@ ${REPORT_CSS}
   transform: translateX(-100%); animation: sheen 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* [Ember, 1 Dec 2026] Analytics: the figures under the score, and one chart per
+/* [Ember, 1 Dec 2026] Analytics: one chart per
    section, each in one hue on a quiet track (dataviz). */
 .panel {
   --ch-bar: var(--tw-accent); --ch-track: var(--tw-fill-2); --ch-ink: var(--tw-label); --ch-ink-2: var(--tw-label-2);
   --rp-bar: var(--tw-accent); --rp-line: var(--tw-separator); --rp-ink: var(--tw-label); --rp-ink-2: var(--tw-label-2);
   --rp-fill: var(--tw-fill); --rp-num: var(--tw-red); --rp-accent: var(--tw-accent); --rp-accent-fill: var(--tw-accent-tint);
 }
-.stats { padding: 0 16px 14px; }
-.stats .ch-stat dd { font-size: 17px; }
-.stats .ch-stat dt { font-size: var(--tw-size-meta); }
 .card { padding: 12px 14px; background: var(--tw-group); border-radius: var(--tw-radius-inner); font-size: 12px; }
 .card + .group { margin-top: 8px; }
 .card .ch-note { font-size: var(--tw-size-meta); }
@@ -422,8 +468,8 @@ ${REPORT_CSS}
 /* [Ember, 6 Dec 2026] One switch for the panel's three views. The panel carries
    data-view; each view's parts are shown by CSS, so nothing is hidden one by one. */
 .panel[data-view='main'] > :is(.sheet, .more-view),
-.panel[data-view='report'] > :is(.score, .stats, .scroll, .footer, .more-view),
-.panel[data-view='more'] > :is(.score, .stats, .scroll, .footer, .sheet) { display: none; }
+.panel[data-view='report'] > :is(.score, .scroll, .footer, .more-view),
+.panel[data-view='more'] > :is(.score, .scroll, .footer, .sheet) { display: none; }
 
 /* The More view: pushed over the first view, as the report sheet is. */
 .more-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -685,7 +731,7 @@ ${REPORT_CSS}
   .panel.mini .pill { transition: opacity 150ms linear; }
   .pill:active, .shrink:active { transform: none; opacity: 0.7; }
   .ph.leave { filter: none; transition: opacity 150ms linear; }
-  .row:active, .close:active, .text-btn:active, .tinted:active { transform: none; opacity: 0.7; }
+  .row:active, .close:active, .text-btn:active, .tinted:active, .brief-row:active { transform: none; opacity: 0.7; }
   .ph::after, .ring.waiting::after, .reject .row.watch::after, .doc.writing::after { animation: none; display: none; }
   .rescan.busy .g-arrow { animation: none; opacity: 0.45; }
   .panel:has(.ring.waiting)::before { animation: none; }
@@ -760,9 +806,10 @@ const PANEL_HTML = `
       <span class="summary">Checking for pressure tactics</span>
     </div>
   </div>
-  <div class="stats" hidden></div>
   <div class="scroll">
+    <div class="brief" role="list" aria-label="Summary"></div>
     <div class="group"></div>
+    <button class="text-btn all" type="button" hidden></button>
     <div class="calm" hidden></div>
     <button class="text-btn more" type="button" hidden></button>
     <button class="tinted defuse" type="button" aria-pressed="false" hidden>${SHIELD}<span class="d-label"></span></button>
@@ -863,7 +910,8 @@ interface Refs {
   reviews: HTMLElement;
   revFoot: HTMLElement;
   score: HTMLElement;
-  stats: HTMLElement;
+  brief: HTMLElement;
+  all: HTMLButtonElement;
   partsHead: HTMLElement;
   parts: HTMLElement;
   rejChart: HTMLElement;
@@ -1012,7 +1060,7 @@ function focusables(): HTMLElement[] {
   if (!refs) return [];
   return Array.from(
     refs.scroll.querySelectorAll<HTMLElement>(
-      '.row:not(.leave):not(.tracker):not(.rej):not(.jrow):not(.fact), .more:not([hidden]), .tinted:not([hidden]), .lookups:not([hidden]) a',
+      '.brief-row, .row:not(.leave):not(.over):not(.tracker):not(.rej):not(.jrow):not(.fact), .all:not([hidden]), .more:not([hidden]), .tinted:not([hidden]), .lookups:not([hidden]) a',
     ),
   );
 }
@@ -1141,7 +1189,8 @@ export function mountPanel(
     reviews: q(shadow, '.reviews'),
     revFoot: q(shadow, '.rev-foot'),
     score: q(shadow, '.score'),
-    stats: q(shadow, '.stats'),
+    brief: q(shadow, '.brief'),
+    all: q(shadow, '.all') as HTMLButtonElement,
     partsHead: q(shadow, '.parts-h'),
     parts: q(shadow, '.parts'),
     rejChart: q(shadow, '.rej-chart'),
@@ -1197,6 +1246,11 @@ export function mountPanel(
     callbacks?.rescan();
   });
   refs.more.addEventListener('click', () => callbacks?.toggleLow());
+  refs.all.addEventListener('click', () => {
+    setShowAll(!showAll, true);
+  });
+  showAll = false;
+  briefRows.clear();
   refs.defuse.addEventListener('click', () => callbacks?.defuse());
   refs.pause.addEventListener('click', () => callbacks?.pause());
   refs.pause.hidden = opts.pausable !== true;
@@ -1270,9 +1324,15 @@ export function isMini(): boolean {
 }
 
 /** What the pill shows: the latest score and verdict, or "Checking" until there is one. */
-const pillState: { score: number | null; band: TrustBand | null; shown: boolean } = {
+const pillState: {
+  score: number | null;
+  band: TrustBand | null;
+  findings: number;
+  shown: boolean;
+} = {
   score: null,
   band: null,
+  findings: 0,
   shown: false,
 };
 
@@ -1280,7 +1340,7 @@ function fillPill(): void {
   if (!refs || !pillState.shown) return;
   const { panel, pill } = refs;
   const { score, band } = pillState;
-  const verdict = band ? BAND_LABEL[band] : 'Checking';
+  const verdict = band && score !== null ? bandLabel(band, score, pillState.findings) : 'Checking';
   if (band) pill.dataset.band = band;
   else delete pill.dataset.band;
   q(pill, '.p-score').textContent = score === null ? '' : String(score);
@@ -1580,6 +1640,8 @@ export function renderScanning(): void {
   renderDefuse(0, false);
   renderSafety([], []);
   renderCharts(null);
+  renderBrief(null, false);
+  setShowAll(false, false);
   setView('main');
   announced = '';
   refs.reportBtn.hidden = true;
@@ -1672,7 +1734,7 @@ function buildRow(f: Finding): HTMLButtonElement {
   row.innerHTML =
     '<span class="num" aria-hidden="true"></span><span class="main"><span class="head">' +
     `<span class="icon" aria-hidden="true">${icons[f.pattern]}</span>` +
-    '<span class="title"></span><span class="conf"></span></span><span class="expl"></span></span>';
+    '<span class="title"></span><span class="conf"></span></span><span class="expl"></span><span class="note"></span></span>';
   row.addEventListener('click', () => callbacks?.activate(f.id));
   const on = (): void => {
     stage(f.id);
@@ -1698,7 +1760,105 @@ function fillRow(row: HTMLButtonElement, f: Finding, n: number, total: number): 
   const pct = `Confidence ${String(Math.round(f.confidence * 100))}%`;
   row.title = f.note ? `${f.note}\n${pct}` : pct;
   q(row, '.expl').textContent = f.explanation;
+  // [Ember, 6 Dec 2026] The measurement is in sight as well as in the tooltip.
+  q(row, '.note').textContent = f.note ?? '';
+  row.classList.toggle('over', n > SHOWN_ROWS && !showAll);
   row.setAttribute('aria-label', rowLabel(f, n, total));
+}
+
+// ── The brief and "Show all" (Ember, 6 Dec 2026) ─────────────────────────────
+
+/** Findings in sight before "Show all". */
+const SHOWN_ROWS = 3;
+let showAll = false;
+
+/** Opens the list of findings in place, or closes it to the first three. The rows that
+ *  come into sight are revealed by the same mask a new row uses (rules 2 and 5). */
+function setShowAll(on: boolean, animate: boolean): void {
+  showAll = on;
+  if (!refs) return;
+  order.forEach((id, i) => {
+    const row = rows.get(id);
+    if (!row || i < SHOWN_ROWS) return;
+    const was = row.classList.contains('over');
+    row.classList.toggle('over', !on);
+    if (!on || !was || !animate || reducedMotion()) return;
+    row.classList.add('enter');
+    row.getBoundingClientRect(); // commit the start state
+    row.classList.add('live');
+    row.classList.remove('enter');
+    later(() => row.classList.remove('live'), 520);
+  });
+  syncAll();
+}
+
+function syncAll(): void {
+  if (!refs) return;
+  refs.all.hidden = order.length <= SHOWN_ROWS;
+  refs.all.textContent = showAll ? 'Show fewer' : `Show all ${String(order.length)}`;
+  refs.all.setAttribute('aria-expanded', String(showAll));
+}
+
+const BRIEF_GLYPH: Record<BriefRow['state'], string> = {
+  clear: icons.stateClear,
+  note: icons.stateNote,
+  warning: icons.shieldAlert,
+};
+const CHEVRON =
+  '<svg class="b-go" width="6" height="10" viewBox="0 0 6 10" fill="none" aria-hidden="true"><path d="M1 1l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const briefRows = new Map<BriefRow['key'], HTMLButtonElement>();
+
+/** The brief's rows, keyed and updated in place: when only a line changes (Granite
+ *  answered, Reject was pressed) nothing is rebuilt, so nothing flickers. `null` shows
+ *  three skeletons while the page is read. */
+function renderBrief(list: BriefRow[] | null, animate: boolean): void {
+  if (!refs) return;
+  const box = refs.brief;
+  if (list === null) {
+    briefRows.clear();
+    box.innerHTML =
+      '<div class="ph b-ph" aria-hidden="true"><span class="dot"></span><span class="bar short"></span><span class="bar long"></span></div>'.repeat(
+        3,
+      );
+    box.hidden = false;
+    return;
+  }
+  box.querySelectorAll('.b-ph').forEach((ph) => ph.remove());
+  const wanted = new Set(list.map((b) => b.key));
+  for (const [key, btn] of briefRows) {
+    if (wanted.has(key)) continue;
+    briefRows.delete(key);
+    btn.parentElement?.remove();
+  }
+  list.forEach((b, i) => {
+    let btn = briefRows.get(b.key);
+    if (!btn) {
+      const item = document.createElement('div');
+      item.setAttribute('role', 'listitem');
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'brief-row';
+      btn.dataset.key = b.key;
+      btn.innerHTML = `<span class="b-glyph" aria-hidden="true"></span><span class="b-label"></span><span class="b-line"></span>${CHEVRON}`;
+      q(btn, '.b-label').textContent = b.label;
+      // Pressure's detail is the proof behind the score.
+      btn.addEventListener('click', () => {
+        openMore(b.key === 'pressure' ? 'proof' : b.key);
+      });
+      item.appendChild(btn);
+      briefRows.set(b.key, btn);
+    }
+    const item = btn.parentElement;
+    if (item && box.children[i] !== item) box.insertBefore(item, box.children[i] ?? null);
+    if (btn.dataset.state !== b.state) {
+      btn.dataset.state = b.state;
+      q(btn, '.b-glyph').innerHTML = BRIEF_GLYPH[b.state];
+    }
+    swapText(q(btn, '.b-line'), b.line, animate && btn.title !== '');
+    btn.title = b.line;
+    btn.setAttribute('aria-label', `${b.label}, ${b.state}: ${b.line}`);
+  });
+  box.hidden = list.length === 0;
 }
 
 let dealKey = '';
@@ -2195,6 +2355,8 @@ export function renderBlocked(): void {
   renderDefuse(0, false);
   renderSafety([], []);
   renderCharts(null);
+  renderBrief([], false);
+  setShowAll(false, false);
   refs.reportBtn.hidden = true;
   refs.more.hidden = true;
   refs.calm.hidden = false;
@@ -2309,35 +2471,16 @@ function setRescan(state: 'idle' | 'busy' | 'done'): void {
 
 const KIND_ORDER: TrackerKind[] = ['ads', 'analytics', 'replay'];
 
-/** [Ember, 1 Dec 2026] The analytics: the figures under the score, where the score
+/** [Ember, 1 Dec 2026] The analytics: where the score
  *  went, trackers by type, the Reject bars and the star breakdown. */
 function renderCharts(view: PanelView | null): void {
   if (!refs) return;
   const r = refs;
   if (!view || view.waiting) {
-    for (const el of [r.stats, r.parts, r.rejChart, r.revChart, r.trkChart]) setChart(el, '');
+    for (const el of [r.parts, r.rejChart, r.revChart, r.trkChart]) setChart(el, '');
     r.partsHead.hidden = true;
     return;
   }
-  const watching = (view.trackers ?? []).filter((t) => t.kind !== 'tags');
-  const flags = view.reviews?.length ?? 0;
-  const before = Array.from(r.stats.querySelectorAll('dd'), (d) => d.textContent);
-  setChart(
-    r.stats,
-    statRow([
-      { label: 'Findings', value: String(view.findings.length) },
-      { label: 'Measured', value: String(view.measured ?? 0) },
-      { label: 'Trackers', value: String(watching.length) },
-      { label: 'Review flags', value: String(flags) },
-    ]),
-  );
-  // Figures that changed roll in; the first draw and unchanged ones stay still (rule 7).
-  if (before.length > 0 && view.animate && !reducedMotion()) {
-    r.stats.querySelectorAll('dd').forEach((d, i) => {
-      if (before[i] !== undefined && before[i] !== d.textContent) d.classList.add('roll');
-    });
-  }
-
   const parts = (view.parts ?? [])
     .map((p) => ({ p, i: view.findings.findIndex((f) => f.id === p.id) }))
     .filter(({ i }) => i >= 0);
@@ -2364,6 +2507,7 @@ function renderCharts(view: PanelView | null): void {
   setChart(r.parts, partsHtml);
   r.partsHead.hidden = partsHtml === '';
 
+  const watching = (view.trackers ?? []).filter((t) => t.kind !== 'tags');
   const kinds = KIND_ORDER.map((k) => ({
     k,
     n: watching.filter((t) => t.kind === k).length,
@@ -2423,6 +2567,7 @@ export function renderResults(view: PanelView): void {
   r.group.hidden = false;
   pillState.score = view.waiting ? null : view.trustScore;
   pillState.band = view.waiting ? null : view.trustBand;
+  pillState.findings = total;
   fillPill();
 
   // Leaving rows fade, then go.
@@ -2482,6 +2627,9 @@ export function renderResults(view: PanelView): void {
   renderDefuse(view.waiting ? 0 : (view.defusable ?? 0), view.defused === true);
   renderSafety(view.safety ?? [], view.lookups ?? []);
   renderCharts(view);
+  const brief = view.brief ?? [];
+  renderBrief(brief, animate);
+  syncAll();
   const reportWas = r.reportBtn.hidden;
   r.reportBtn.hidden = view.canReport !== true || view.waiting;
   if (reportWas && !r.reportBtn.hidden && animate) {
@@ -2495,14 +2643,18 @@ export function renderResults(view: PanelView): void {
   // as a clean page: the calm line says they are there.
   // [Ember, 1 Dec 2026] Nor is a page whose site check raised warnings.
   const siteWarnings = (view.safety ?? []).filter((n) => n.level === 'warning').length;
+  const briefClear = brief.every((b) => b.state === 'clear');
   const calmLine =
     view.hiddenLow > 0
       ? `Nothing Tripwire is sure of. ${plural(view.hiddenLow, 'less certain finding is', 'less certain findings are')} hidden.`
       : siteWarnings > 0
         ? `No pressure tricks found, but the site check raised ${plural(siteWarnings, 'warning', 'warnings')}.`
-        : 'Nothing to flag on this page.';
+        : briefClear
+          ? 'Nothing to flag on this page.'
+          : 'No pressure tricks found. The other things to know are above.';
   // A green tick means a clean page; with findings hidden, the quiet notice mark.
-  const calmKind = view.hiddenLow > 0 || siteWarnings > 0 ? 'held' : 'clean';
+  // [Ember, 6 Dec 2026] Nor does the tick sit under a brief row that warns.
+  const calmKind = view.hiddenLow > 0 || siteWarnings > 0 || !briefClear ? 'held' : 'clean';
   if (none && (!wasCalm || r.calm.dataset.kind !== calmKind)) {
     r.calm.classList.remove('error');
     r.calm.classList.toggle('held', calmKind === 'held');
@@ -2527,7 +2679,7 @@ export function renderResults(view: PanelView): void {
   // The scan has settled: the ring pulses once as the count lands (rule 1).
   if (animate && !view.waiting) later(() => pulse(r.ring), countMs);
   r.ring.setAttribute('aria-label', `Trust score ${String(view.trustScore)} of 100`);
-  swapText(r.band, BAND_LABEL[view.trustBand], animate);
+  swapText(r.band, bandLabel(view.trustBand, view.trustScore, total), animate);
   let summary: string;
   if (view.pending > 0) {
     summary = `Granite is checking ${plural(view.pending, 'more suspect', 'more suspects')}`;
@@ -2535,14 +2687,12 @@ export function renderResults(view: PanelView): void {
     summary = `${plural(total, 'finding', 'findings')} and ${plural(siteWarnings, 'site warning', 'site warnings')}`;
   } else if (total > 0) {
     summary = `${plural(total, 'finding', 'findings')} on this page`;
-  } else if (siteWarnings > 0) {
-    summary = `${plural(siteWarnings, 'site warning', 'site warnings')} below`;
   } else if (view.hiddenLow > 0) {
     summary = `${plural(view.hiddenLow, 'less certain finding', 'less certain findings')} hidden`;
-  } else if (view.checked > 0) {
-    summary = `${plural(view.checked, 'suspect', 'suspects')} checked, none flagged`;
   } else {
-    summary = 'Nothing looked suspicious';
+    // [Ember, 6 Dec 2026] No findings: the dial never says "nothing" over a brief row
+    // that has something to say.
+    summary = calmSummary(brief);
   }
   swapText(r.summary, summary, animate);
 
@@ -2592,6 +2742,8 @@ export function renderError(): void {
   renderDefuse(0, false);
   renderSafety([], []);
   renderCharts(null);
+  renderBrief([], false);
+  setShowAll(false, false);
   refs.reportBtn.hidden = true;
   refs.more.hidden = true;
   refs.calm.hidden = false;
@@ -2606,6 +2758,7 @@ export function renderError(): void {
 
 /** Marker hover on the page focuses its row (§6.5). */
 export function highlightRow(id: string | null): void {
+  if (id && rows.get(id)?.classList.contains('over')) setShowAll(true, false);
   stage(id);
   if (id)
     rows

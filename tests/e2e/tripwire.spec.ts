@@ -136,14 +136,12 @@ test.describe('scan results on the Demo Shop', () => {
     expect(numbers.sort()).toEqual(['1', '2', '3']);
     expect(await badgeText(worker)).toBe('3');
     await expect(p.credit).toHaveText('Checked by IBM Granite');
-    // [Ember, 1 Dec 2026] Analytics: the figures, and where the 27 lost points went.
-    expect(await p.statLabels.allInnerTexts()).toEqual([
-      'Findings',
-      'Measured',
-      'Trackers',
-      'Review flags',
-    ]);
-    await expect(p.stats.first()).toHaveText('3');
+    // [Ember, 6 Dec 2026] The brief answers above the findings; then where the 27 lost
+    // points went.
+    await expect(p.brief.locator('.b-label')).toHaveText(['Site', 'Trackers', 'Pressure', 'Price']);
+    await expect(p.briefRow('pressure').locator('.b-line')).toHaveText(
+      '3 possible tricks, none proven',
+    );
     await expect(p.partsChart.locator('.ch-row')).toHaveCount(3);
     const lost = (await p.partsChart.locator('.ch-value').allInnerTexts()).reduce(
       (n, v) => n + Number(v.replace('−', '')),
@@ -158,7 +156,7 @@ test.describe('scan results on the Demo Shop', () => {
     await waitForFinal(page);
     const p = panel(page);
     await expect(p.numeral).toHaveText('100');
-    await expect(p.band).toHaveText('Straightforward');
+    await expect(p.band).toHaveText('No pressure tricks');
     await expect(p.calm).toContainText('Nothing to flag on this page.');
     await expect(p.rows).toHaveCount(0);
     await expect(p.trackers).toHaveCount(0);
@@ -507,7 +505,10 @@ test.describe('interaction', () => {
     await waitForFinal(page);
     const p = panel(page);
     await expect(p.dialog).toBeFocused();
+    // [Ember, 6 Dec 2026] The brief comes first in the walk, then the findings.
     await page.keyboard.press('ArrowDown');
+    await expect(p.brief.nth(0)).toBeFocused();
+    for (let i = 0; i < (await p.brief.count()); i++) await page.keyboard.press('ArrowDown');
     await expect(p.rows.nth(0)).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(p.rows.nth(1)).toBeFocused();
@@ -604,7 +605,7 @@ test.describe('motion rules', () => {
     await page.goto(`${SHOP}/product.html`);
     await clickToolbar(worker);
     const root = page.locator('tripwire-root');
-    await expect(root.locator('.ph')).toHaveCount(3);
+    await expect(root.locator('.group .ph')).toHaveCount(3);
     // A row is revealed by its mask while its skeleton blurs away.
     await expect(root.locator('.row.live, .ph.leave').first()).toBeAttached({ timeout: 30_000 });
     await waitForFinal(page);
@@ -666,6 +667,159 @@ test.describe('motion rules', () => {
     const final = await panel(page).numeral.textContent();
     await page.waitForTimeout(400);
     expect(await panel(page).numeral.textContent()).toBe(final); // no count-up replayed
+  });
+});
+
+// [Ember, 6 Dec 2026] The buyer's brief: the first view answers, and never contradicts itself.
+test.describe('brief', () => {
+  const state = (page: Page, key: string) => panel(page).briefRow(key);
+
+  test('reviews page: the dial reads "No pressure tricks" beside a Reviews warning', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/reviews.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.numeral).toHaveText('100');
+    await expect(p.band).toHaveText('No pressure tricks');
+    await expect(p.summary).toHaveText('Other things to know below');
+    await expect(state(page, 'reviews')).toHaveAttribute('data-state', 'warning');
+    await expect(state(page, 'reviews').locator('.b-line')).toHaveText(/^Says 4\.8/);
+    await expect(state(page, 'reviews')).toHaveAttribute(
+      'aria-label',
+      /^Reviews, warning: Says 4\.8/,
+    );
+    await expect(state(page, 'pressure')).toHaveAttribute('data-state', 'clear');
+    // No green tick and no "nothing to flag" under a row that warns.
+    await expect(p.calm).toHaveClass(/held/);
+    await expect(p.calm).not.toContainText('Nothing to flag');
+  });
+
+  test('checkout: Price warns, and Pressure does not claim there were no tricks', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/checkout.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(state(page, 'price')).toHaveAttribute('data-state', 'warning');
+    await expect(p.band).toHaveText('Some pressure');
+    await expect(state(page, 'pressure').locator('.b-line')).toHaveText(
+      'No tricks apart from the price',
+    );
+  });
+
+  test('clean page: every row clear, and nothing reads as a lone 0', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.brief.locator('.b-label')).toHaveText(['Site', 'Trackers', 'Pressure', 'Price']);
+    for (const row of await p.brief.all()) await expect(row).toHaveAttribute('data-state', 'clear');
+    await expect(p.summary).toHaveText('Nothing looked suspicious');
+    await expect(p.calm).toContainText('Nothing to flag on this page.');
+    const zeros = await p.dialog.evaluate(
+      (el) =>
+        Array.from(el.querySelectorAll('*')).filter(
+          (e) => e.children.length === 0 && e.textContent.trim() === '0',
+        ).length,
+    );
+    expect(zeros).toBe(0);
+    await expect(p.root.locator('.stats')).toHaveCount(0);
+  });
+
+  test('a page that is not a shop answers on Site, Trackers and Pressure only', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await stubTrackers(context);
+    await page.goto(`${SHOP}/tracking.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.brief.locator('.b-label')).toHaveText(['Site', 'Trackers', 'Pressure']);
+    await expect(state(page, 'trackers')).toHaveAttribute('data-state', 'note');
+    await expect(state(page, 'trackers').locator('.b-line')).toHaveText(
+      /^\d+ trackers, 1 can record your screen$/,
+    );
+  });
+
+  test('a top-band score with a finding reads "Low pressure", never "No pressure tricks"', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/market.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.rows).toHaveCount(1);
+    await expect(p.band).toHaveText('Low pressure');
+    await expect(state(page, 'pressure')).toHaveAttribute('data-state', 'note');
+  });
+
+  test('skeletons while the page is read, then rows; a row opens More', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    const p = panel(page);
+    await expect(p.root.locator('.brief .b-ph')).toHaveCount(3);
+    await waitForFinal(page);
+    await expect(p.root.locator('.brief .b-ph')).toHaveCount(0);
+    expect(await hitBox(page, 'tripwire-root', '.brief-row')).toBeGreaterThanOrEqual(42);
+    await state(page, 'site').click();
+    await expect(p.dialog).toHaveAttribute('data-view', 'more');
+    await page.keyboard.press('Escape');
+    await expect(p.dialog).toHaveAttribute('data-view', 'main');
+    await expect(state(page, 'site')).toBeFocused();
+  });
+
+  test('a proven row states its measurement in sight; Pressure quotes it', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    const ticked = p.rows.filter({ hasText: 'Pre-ticked box' }).first();
+    await expect(ticked.locator('.note')).toHaveText('Ticked before you touched it');
+    await expect(ticked.locator('.note')).toBeVisible();
+    await expect(state(page, 'pressure')).toHaveAttribute('data-state', 'warning');
+    await expect(state(page, 'pressure').locator('.b-line')).toHaveText(
+      '3 tricks, 2 proven: Ticked before you touched it',
+    );
+    // A row with no proof shows no empty line.
+    await expect(p.rows.filter({ hasText: 'Guilt-trip wording' }).locator('.note')).toBeHidden();
+  });
+
+  test('three findings show; "Show all" opens the same list in place', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/deals.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.rows).toHaveCount(4);
+    await expect(p.rows.nth(2)).toBeVisible();
+    await expect(p.rows.nth(3)).toBeHidden();
+    await expect(p.showAll).toHaveText('Show all 4');
+    expect(await hitBox(page, 'tripwire-root', '.all')).toBeGreaterThanOrEqual(42);
+    await p.showAll.click();
+    await expect(p.rows.nth(3)).toBeVisible();
+    await expect(p.showAll).toHaveText('Show fewer');
+    await expect(p.showAll).toHaveAttribute('aria-expanded', 'true');
+    await p.showAll.click();
+    await expect(p.rows.nth(3)).toBeHidden();
+    // The choice lasts until the next scan.
+    await p.showAll.click();
+    await p.root.locator('.footer .rescan').click();
+    await waitForFinal(page);
+    await expect(p.rows.nth(3)).toBeHidden();
+    await expect(p.showAll).toHaveText('Show all 4');
   });
 });
 

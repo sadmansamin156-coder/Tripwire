@@ -80,6 +80,7 @@ import {
   renderError,
   renderReport,
   BAND_LABEL,
+  bandLabel,
   renderResults,
   renderScanning,
   revealSafety,
@@ -87,6 +88,7 @@ import {
   setReviewStep,
   unmountPanel,
 } from './ui/panel.js';
+import { buildBrief } from './brief.js';
 import { stopSweep, sweep } from './ui/scanBeam.js';
 
 const STAGGER_MS = 140;
@@ -120,6 +122,8 @@ interface Scan {
   safety: KindedNote[];
   lookups: LookupLink[];
   since: number | null;
+  /** [Ember, 6 Dec 2026] The page is a shop: the brief then answers on Price. */
+  isShop: boolean;
 }
 
 /** Final results per URL for this page's life; Rescan clears the entry. */
@@ -463,6 +467,7 @@ async function run(force: boolean): Promise<void> {
       safety,
       lookups,
       since,
+      isShop: found.isShop,
     };
     // [Ember, 1 Dec 2026] The domain's age, only when the shopper turned it on.
     void addDomainAge(token);
@@ -509,6 +514,7 @@ async function run(force: boolean): Promise<void> {
       safety: current.safety,
       lookups,
       since,
+      isShop: found.isShop,
     };
     resultCache.set(url, current);
     render(true);
@@ -542,7 +548,29 @@ function render(animate: boolean): void {
 
   if (isMini()) removeHighlights();
   else syncHighlights(shown, { stagger: STAGGER_MS, animate: motion });
+  // [Ember, 6 Dec 2026] The buyer's brief, from the same scan the sections show.
+  const { reviews } = current;
+  const proven = new Set(current.candidates.filter((c) => c.proof).map((c) => c.id));
+  const brief = buildBrief({
+    isShop: current.isShop,
+    findings: shown.map((f) => ({
+      pattern: f.pattern,
+      title: f.title,
+      note: f.note,
+      proven: proven.has(f.id),
+    })),
+    safety: current.safety,
+    trackers: current.trackers,
+    beforeConsent: current.beforeConsent,
+    afterReject: current.reject?.trackers.length ?? 0,
+    deals: current.deals.length,
+    reviews: reviews.notes,
+    stars: reviews.stars ?? null,
+    hasReviews: reviews.notes.length > 0 || reviews.stars !== undefined || reviews.source !== null,
+    pending,
+  });
   renderResults({
+    brief,
     findings: shown,
     trustScore: current.result.trustScore,
     trustBand: current.result.trustBand,
@@ -792,7 +820,7 @@ function reportInput(scan: Scan, shown: Finding[]): Omit<ReportInput, 'host' | '
       .filter((n) => n.level === 'warning' || n.level === 'caution')
       .map((n) => `${n.title}. ${n.line}`),
     score: scan.result.trustScore,
-    band: BAND_LABEL[scan.result.trustBand],
+    band: bandLabel(scan.result.trustBand, scan.result.trustScore, shown.length),
     capped,
     stars: scan.reviews.stars ?? null,
   };

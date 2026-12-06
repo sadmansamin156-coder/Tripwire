@@ -353,13 +353,15 @@ ${REPORT_CSS}
 .row.over { display: none; }
 .all { display: block; margin: 10px auto 0; font-size: 12px; }
 
-/* [Ember, 6 Dec 2026] The brief: a ledger laid straight on the glass, so it does not
-   read as a second card above the findings. The label is the question, the line the
-   answer; a clear answer sits back in the secondary colour, a note or warning comes
-   forward. State is carried by the glyph's shape as well as its colour. */
-.brief { margin: 0 -8px 10px; }
+/* [Ember, 6 Dec 2026] The brief is the tripwire itself (Sir: "special, not common").
+   One wire is strung down the answers, as in the mark. Past a clear answer it runs
+   straight through an eyelet; at a note it bows; where something was tripped it kinks,
+   in red, exactly as the wire in the mark does. State is therefore a shape first and a
+   colour second. The label is the question and the line the answer: a clear answer
+   sits back in the secondary colour, a note or a warning comes forward. */
+.brief { --wire: rgba(235, 235, 245, 0.26); margin: 0 -8px 10px; }
 .brief-row {
-  position: relative; display: flex; align-items: flex-start; gap: 10px; width: 100%;
+  position: relative; display: flex; align-items: flex-start; gap: 12px; width: 100%;
   min-height: 44px; padding: 13px 8px; border: 0; margin: 0; border-radius: 10px;
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -370,22 +372,33 @@ ${REPORT_CSS}
 }
 .brief-row:hover::after { opacity: 1; }
 .brief-row > * { position: relative; z-index: 1; }
-.brief > * + * > .brief-row::before, .b-ph + .b-ph::before {
-  content: ''; position: absolute; top: 0; left: 34px; right: 8px;
-  height: 0.5px; background: var(--tw-separator);
+/* The wire's column runs the full height of its row, so the runs meet between rows. */
+.b-glyph { flex: none; align-self: stretch; width: 16px; margin: -13px 0; color: var(--tw-label-2); }
+.b-glyph::before, .b-glyph::after {
+  content: ''; position: absolute; left: 7.25px; width: 1.5px; border-radius: 1px; background: var(--wire);
 }
-.b-glyph { flex: none; display: grid; width: 16px; height: 16px; margin-top: 1px; color: var(--tw-label-2); }
+.b-glyph::before { top: 0; height: 12px; }
+.b-glyph::after { top: 32px; bottom: 0; }
+/* It is tied off at the first answer and the last. */
+.brief > :first-child .b-glyph::before, .brief > :first-child .b-node .w-top,
+.brief > :last-child .b-glyph::after, .brief > :last-child .b-node .w-bot { display: none; }
+.b-node { position: absolute; top: 12px; left: 0; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.b-node .w-top, .b-node .w-bot { stroke: var(--wire); }
+.b-node .w-shape { transform-box: view-box; transform-origin: 8px 10px; }
 .brief-row[data-state='clear'] .b-glyph { color: var(--tw-green); }
+.brief-row[data-state='note'] .b-glyph { color: var(--tw-label); }
 .brief-row[data-state='warning'] .b-glyph { color: var(--tw-red); }
-.b-label { flex: none; width: 62px; font-weight: 600; }
+.brief-row[data-state='warning'] .w-shape { stroke-width: 1.75; filter: drop-shadow(0 0 3px var(--tw-red)); }
+.b-label { flex: none; width: 66px; font-weight: 600; }
 .b-line {
   flex: 1; min-width: 0; color: var(--tw-label-2); font-variant-numeric: tabular-nums;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .brief-row:not([data-state='clear']) .b-line { color: var(--tw-label); }
-.b-go { flex: none; margin-top: 4px; color: var(--tw-label-2); opacity: 0.6; }
+.b-go { flex: none; margin-top: 4px; color: var(--tw-label-2); opacity: 0.35; transition: opacity 120ms ease-out; }
+.brief-row:hover .b-go, .brief-row:focus-visible .b-go { opacity: 0.9; }
 .b-ph { height: 44px; align-items: center; padding: 0 8px; }
-.b-ph .dot { width: 16px; height: 16px; }
+.b-ph .dot { width: 8px; height: 8px; margin: 0 4px; }
 .b-ph .bar.short { width: 48px; }
 .b-ph .bar.long { width: 46%; height: 10px; margin-left: 14px; }
 
@@ -746,6 +759,7 @@ ${REPORT_CSS}
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
+  .brief { --wire: var(--tw-label-2); }
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--tw-surface-solid); box-shadow: inset 0 0 0 1px var(--tw-label-2), var(--tw-shadow-panel); }
 }
 `;
@@ -769,9 +783,11 @@ const SHRINK = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria
 const PAUSE = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
   <path d="M4 2.5v7M8 2.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const SHIELD = `<svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path class="g-fill" d="M8 1.75 13.25 3.6v3.9c0 3.1-2.2 5.45-5.25 6.75C4.95 12.95 2.75 10.6 2.75 7.5V3.6z" stroke="none"/><path d="M8 1.75 13.25 3.6v3.9c0 3.1-2.2 5.45-5.25 6.75C4.95 12.95 2.75 10.6 2.75 7.5V3.6z"/></svg>`;
-const CHECK = `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-  <circle cx="16" cy="16" r="13.25" stroke="currentColor" stroke-width="1.5"/>
-  <path d="M10.5 16.5l3.75 3.75 7.25-8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+/** [Ember, 6 Dec 2026] Nothing tripped: the wire running straight through its eyelet,
+ *  the brief's own "clear" mark written large. */
+const CHECK = `<svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden="true">
+  <path d="M2 16h12.5M29.5 16H42" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+  <circle cx="22" cy="16" r="7.5" stroke="currentColor" stroke-width="1.75"/>
 </svg>`;
 
 const NOTICE = `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -1799,11 +1815,26 @@ function syncAll(): void {
   refs.all.setAttribute('aria-expanded', String(showAll));
 }
 
+/** The wire at each answer (16 × 20, the wire at x = 8): through an eyelet when clear,
+ *  bowed at a note, kinked like the mark's own wire where something was tripped. */
+const node = (shape: string): string =>
+  `<svg class="b-node" width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path class="w-top" d="M8 0v5.5"/><path class="w-bot" d="M8 14.5V20"/>${shape}</svg>`;
 const BRIEF_GLYPH: Record<BriefRow['state'], string> = {
-  clear: icons.stateClear,
-  note: icons.stateNote,
-  warning: icons.shieldAlert,
+  clear: node(
+    '<path class="w-top" d="M8 5.5v1.25"/><path class="w-bot" d="M8 13.25v1.25"/><circle class="w-shape" cx="8" cy="10" r="3.25"/>',
+  ),
+  note: node('<path class="w-shape" d="M8 5.5C8 8 11 8.25 11 10s-3 2-3 4.5"/>'),
+  warning: node('<path class="w-shape" d="M8 5.5 13.25 10 8 14.5"/>'),
 };
+/** Tripped: the kink snaps out past its rest and settles, once (rule 1). */
+const TWANG: Keyframe[] = [
+  { transform: 'scaleX(0)' },
+  { transform: 'scaleX(1.7)', offset: 0.22 },
+  { transform: 'scaleX(0.55)', offset: 0.44 },
+  { transform: 'scaleX(1.22)', offset: 0.64 },
+  { transform: 'scaleX(0.92)', offset: 0.82 },
+  { transform: 'scaleX(1)' },
+];
 const CHEVRON =
   '<svg class="b-go" width="6" height="10" viewBox="0 0 6 10" fill="none" aria-hidden="true"><path d="M1 1l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const briefRows = new Map<BriefRow['key'], HTMLButtonElement>();
@@ -1832,6 +1863,7 @@ function renderBrief(list: BriefRow[] | null, animate: boolean): void {
   }
   list.forEach((b, i) => {
     let btn = briefRows.get(b.key);
+    const fresh = !btn;
     if (!btn) {
       const item = document.createElement('div');
       item.setAttribute('role', 'listitem');
@@ -1852,7 +1884,38 @@ function renderBrief(list: BriefRow[] | null, animate: boolean): void {
     if (item && box.children[i] !== item) box.insertBefore(item, box.children[i] ?? null);
     if (btn.dataset.state !== b.state) {
       btn.dataset.state = b.state;
-      q(btn, '.b-glyph').innerHTML = BRIEF_GLYPH[b.state];
+      const glyph = q(btn, '.b-glyph');
+      glyph.innerHTML = BRIEF_GLYPH[b.state];
+      if (animate) {
+        // The wire is strung down the answers, one row after the next (a mask, rule 5);
+        // a tripped row then twangs. A replay arrives still (rule 7).
+        const wait = fresh ? i * 70 : 0;
+        if (fresh) {
+          btn.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 200,
+            delay: wait,
+            fill: 'backwards',
+          });
+          glyph.animate(
+            [{ clipPath: 'inset(0 -8px 100% -8px)' }, { clipPath: 'inset(0 -8px 0 -8px)' }],
+            {
+              duration: 240,
+              delay: wait,
+              easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+              fill: 'backwards',
+            },
+          );
+        }
+        if (b.state === 'warning')
+          glyph
+            .querySelector('.w-shape')
+            ?.animate(TWANG, {
+              duration: 560,
+              delay: wait + (fresh ? 160 : 0),
+              easing: 'ease-out',
+              fill: 'backwards',
+            });
+      }
     }
     swapText(q(btn, '.b-line'), b.line, animate && btn.title !== '');
     btn.title = b.line;

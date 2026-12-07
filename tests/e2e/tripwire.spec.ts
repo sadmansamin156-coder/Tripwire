@@ -1702,3 +1702,55 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+// [Ember, 6 Dec 2026] The verdict sentence (mock Granite has none, so the device's own).
+test.describe('verdict', () => {
+  test('a borrowed brand name: the sentence ends on the card details', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await serveScam(context);
+    await page.goto(`${SCAM}/checkout`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.verdictLine).toHaveText(/Do not enter card details here\.$/);
+    await expect(p.briefRow('site')).toHaveAttribute('data-state', 'warning');
+  });
+
+  test('clean page: nothing here looks wrong', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(panel(page).verdictLine).toHaveText('Nothing here looks wrong.');
+  });
+
+  test('it waits for the final result, keeps its place, and leaves with the first view', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker);
+    const p = panel(page);
+    await expect(p.verdictLine).toHaveText('');
+    // Layout height: the panel's entrance scale does not count.
+    const before = await p.verdictLine.evaluate((el) => (el as HTMLElement).offsetHeight);
+    await waitForFinal(page);
+    await expect(p.verdictLine).toHaveText(
+      'No returns, shipping, privacy, terms or contact page. Do not enter card details here.',
+    );
+    // Two lines were kept for it, so nothing below moved when it arrived.
+    expect(await p.verdictLine.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(before);
+    await openMore(page);
+    await expect(p.verdictLine).toBeHidden();
+  });
+
+  test('a page that could not be checked has no verdict', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/blocked.html`);
+    await clickToolbar(worker);
+    const p = panel(page);
+    await expect(p.band).toHaveText('Not checked');
+    await expect(p.verdictLine).toBeHidden();
+  });
+});

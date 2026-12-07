@@ -147,6 +147,33 @@ export function buildBrief(input: BriefInput): BriefRow[] {
   ].filter((r): r is BriefRow => r !== null);
 }
 
+/** The row that matters most: a Site warning, then any warning, then the first note. */
+function gravest(rows: BriefRow[]): BriefRow | undefined {
+  return (
+    rows.find((r) => r.key === 'site' && r.state === 'warning') ??
+    rows.find((r) => r.state === 'warning') ??
+    rows.find((r) => r.state === 'note')
+  );
+}
+
+/** The verdict written on the device: the most serious row first, then what to do. */
+export function localVerdict(rows: BriefRow[]): string {
+  const row = gravest(rows);
+  if (!row) return 'Nothing here looks wrong.';
+  const advice =
+    row.state === 'note'
+      ? 'Nothing here needs to hurry you.'
+      : row.key === 'site'
+        ? 'Do not enter card details here.'
+        : 'Take your time before buying.';
+  return `${row.line.replace(/[.\s]+$/, '')}. ${advice}`;
+}
+
+/** The rows as facts for Granite: "Site (warning): Uses the name Nike, but isn't nike.com". */
+export function verdictFacts(rows: BriefRow[]): string[] {
+  return rows.map((r) => `${r.label} (${r.state}): ${r.line}`.slice(0, 200));
+}
+
 /** The summary line beside the dial when there are no findings. */
 export function calmSummary(rows: BriefRow[]): string {
   return rows.every((r) => r.state === 'clear')

@@ -80,6 +80,8 @@ export type ExtensionMessage =
    *  a picture of the tab the shopper is looking at. */
   | { type: 'REPORT'; facts: string[] }
   | { type: 'CAPTURE' }
+  /** [Ember, 6 Dec 2026] The verdict sentence: the brief's rows as facts, nothing else. */
+  | { type: 'VERDICT'; facts: string[] }
   /** [Ember, 1 Dec 2026] The domain-age lookup: the bare domain, nothing else. */
   | { type: 'DOMAIN_AGE'; domain: string };
 

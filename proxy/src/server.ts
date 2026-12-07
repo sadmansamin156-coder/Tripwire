@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { GraniteResponseSchema } from './watsonx.js';
 import { callGranite, describeBackend, selectBackend } from './granite.js';
 import { ReportRequestSchema, writeSummary } from './report.js';
+import { VerdictRequestSchema, writeVerdict } from './verdict.js';
 import { DomainRequestSchema, lookUpDomain } from './domainAge.js';
 
 // ─── Config ──────────────────────────────────────────────────────────────────
@@ -128,7 +129,11 @@ const server = http.createServer((req, res) => {
   // POST /domain for the domain-age lookup (only when the shopper turned it on).
   if (
     req.method !== 'POST' ||
-    (req.url !== '/classify' && req.url !== '/report' && req.url !== '/domain')
+    // [Ember, 6 Dec 2026] POST /verdict: the verdict sentence, from the brief's facts.
+    (req.url !== '/classify' &&
+      req.url !== '/report' &&
+      req.url !== '/domain' &&
+      req.url !== '/verdict')
   ) {
     sendJson(res, 404, { error: 'Not found' }, cors);
     return;
@@ -168,6 +173,19 @@ const server = http.createServer((req, res) => {
         } catch {
           sendJson(res, 502, { error: 'Registry unavailable' }, cors);
         }
+        return;
+      }
+
+      if (req.url === '/verdict') {
+        const asked = VerdictRequestSchema.safeParse(json);
+        if (!asked.success) {
+          sendJson(res, 400, { error: 'Invalid request body' }, cors);
+          return;
+        }
+        const started = Date.now();
+        const written = await writeVerdict(asked.data.facts, BACKEND);
+        console.log(`[Tripwire proxy] verdict, ${String(Date.now() - started)} ms`);
+        sendJson(res, 200, written, cors);
         return;
       }
 

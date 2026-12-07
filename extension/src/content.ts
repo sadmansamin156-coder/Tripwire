@@ -88,7 +88,7 @@ import {
   setReviewStep,
   unmountPanel,
 } from './ui/panel.js';
-import { buildBrief } from './brief.js';
+import { buildBrief, localVerdict, verdictFacts, type BriefRow } from './brief.js';
 import { stopSweep, sweep } from './ui/scanBeam.js';
 
 const STAGGER_MS = 140;
@@ -124,6 +124,9 @@ interface Scan {
   since: number | null;
   /** [Ember, 6 Dec 2026] The page is a shop: the brief then answers on Price. */
   isShop: boolean;
+  /** [Ember, 6 Dec 2026] Granite's verdict sentence and the facts it was written from
+   *  (null until it answers): shown only while the brief still says the same. */
+  verdict: { text: string; facts: string } | null;
 }
 
 /** Final results per URL for this page's life; Rescan clears the entry. */
@@ -468,6 +471,7 @@ async function run(force: boolean): Promise<void> {
       lookups,
       since,
       isShop: found.isShop,
+      verdict: null,
     };
     // [Ember, 1 Dec 2026] The domain's age, only when the shopper turned it on.
     void addDomainAge(token);
@@ -515,9 +519,11 @@ async function run(force: boolean): Promise<void> {
       lookups,
       since,
       isShop: found.isShop,
+      verdict: null,
     };
     resultCache.set(url, current);
     render(true);
+    void addVerdict(token);
     report(current.result);
     armCheckoutGuard();
     settleAuto();
@@ -537,6 +543,30 @@ async function run(force: boolean): Promise<void> {
   }
 }
 
+/** [Ember, 6 Dec 2026] The brief's rows for a scan and the findings in sight. */
+function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
+  const { reviews } = scan;
+  const proven = new Set(scan.candidates.filter((c) => c.proof).map((c) => c.id));
+  return buildBrief({
+    isShop: scan.isShop,
+    findings: shown.map((f) => ({
+      pattern: f.pattern,
+      title: f.title,
+      note: f.note,
+      proven: proven.has(f.id),
+    })),
+    safety: scan.safety,
+    trackers: scan.trackers,
+    beforeConsent: scan.beforeConsent,
+    afterReject: scan.reject?.trackers.length ?? 0,
+    deals: scan.deals.length,
+    reviews: reviews.notes,
+    stars: reviews.stars ?? null,
+    hasReviews: reviews.notes.length > 0 || reviews.stars !== undefined || reviews.source !== null,
+    pending,
+  });
+}
+
 /** Shows the current scan: the panel rows and the page highlights, numbered alike. */
 function render(animate: boolean): void {
   if (!current) return;
@@ -548,29 +578,14 @@ function render(animate: boolean): void {
 
   if (isMini()) removeHighlights();
   else syncHighlights(shown, { stagger: STAGGER_MS, animate: motion });
-  // [Ember, 6 Dec 2026] The buyer's brief, from the same scan the sections show.
-  const { reviews } = current;
-  const proven = new Set(current.candidates.filter((c) => c.proof).map((c) => c.id));
-  const brief = buildBrief({
-    isShop: current.isShop,
-    findings: shown.map((f) => ({
-      pattern: f.pattern,
-      title: f.title,
-      note: f.note,
-      proven: proven.has(f.id),
-    })),
-    safety: current.safety,
-    trackers: current.trackers,
-    beforeConsent: current.beforeConsent,
-    afterReject: current.reject?.trackers.length ?? 0,
-    deals: current.deals.length,
-    reviews: reviews.notes,
-    stars: reviews.stars ?? null,
-    hasReviews: reviews.notes.length > 0 || reviews.stars !== undefined || reviews.source !== null,
-    pending,
-  });
+  // [Ember, 6 Dec 2026] The buyer's brief, from the same scan the sections show, and
+  // the verdict: Granite's while the brief still says what it was written from.
+  const brief = briefOf(current, shown);
+  const granite =
+    current.verdict?.facts === verdictFacts(brief).join('\n') ? current.verdict.text : null;
   renderResults({
     brief,
+    verdict: granite ?? localVerdict(brief),
     findings: shown,
     trustScore: current.result.trustScore,
     trustBand: current.result.trustBand,
@@ -619,6 +634,23 @@ function render(animate: boolean): void {
 
 function latestScan(): Scan | null {
   return current;
+}
+
+/** [Ember, 6 Dec 2026] Granite's verdict on the finished brief, asked once per scan
+ *  and kept with it, so a replay shows it at once. Not asked when every row is clear. */
+async function addVerdict(token: number): Promise<void> {
+  if (!current) return;
+  const rows = briefOf(current, shownFindings());
+  if (rows.every((r) => r.state === 'clear')) return;
+  const facts = verdictFacts(rows);
+  const text = await chrome.runtime
+    .sendMessage<ExtensionMessage, string | null>({ type: 'VERDICT', facts })
+    .catch(() => null);
+  const scan = latestScan(); // the scan may have changed while Granite wrote
+  if (!text || token !== scanToken || !isPanelOpen() || !scan) return;
+  current = { ...scan, verdict: { text, facts: facts.join('\n') } };
+  if (resultCache.get(location.href)) resultCache.set(location.href, current);
+  render(false);
 }
 
 /** Looks up the domain's age (only when the shopper turned it on) and adds the note. */

@@ -129,6 +129,8 @@ export interface PanelView {
   lookups?: LookupLink[];
   /** [Ember, 6 Dec 2026] The buyer's brief: the answers shown above the findings. */
   brief?: BriefRow[];
+  /** The verdict sentence: Granite's when it has answered, else the device's own. */
+  verdict?: string;
 }
 
 export interface SafetyView {
@@ -304,6 +306,15 @@ ${REPORT_CSS}
 .verdict { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .band { font-size: var(--tw-size-title); font-weight: 600; letter-spacing: -0.01em; }
 .summary { color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
+
+/* [Ember, 6 Dec 2026] The verdict sentence: what matters most and what to do. It is
+   the one thing the buyer came for, so it is set a size above the rows; two lines are
+   kept for it from the start, so nothing below moves when it arrives. */
+.verdict-line {
+  margin: 0; padding: 0 16px 14px; min-height: calc(2 * 1.35em + 14px);
+  font-size: var(--tw-size-title); font-weight: 500; line-height: 1.35; letter-spacing: -0.01em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
 
 /* Body */
 .scroll {
@@ -481,8 +492,8 @@ ${REPORT_CSS}
 /* [Ember, 6 Dec 2026] One switch for the panel's three views. The panel carries
    data-view; each view's parts are shown by CSS, so nothing is hidden one by one. */
 .panel[data-view='main'] > :is(.sheet, .more-view),
-.panel[data-view='report'] > :is(.score, .scroll, .footer, .more-view),
-.panel[data-view='more'] > :is(.score, .scroll, .footer, .sheet) { display: none; }
+.panel[data-view='report'] > :is(.score, .verdict-line, .scroll, .footer, .more-view),
+.panel[data-view='more'] > :is(.score, .verdict-line, .scroll, .footer, .sheet) { display: none; }
 
 /* The More view: pushed over the first view, as the report sheet is. */
 .more-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -822,6 +833,7 @@ const PANEL_HTML = `
       <span class="summary">Checking for pressure tactics</span>
     </div>
   </div>
+  <p class="verdict-line" aria-live="polite"></p>
   <div class="scroll">
     <div class="brief" role="list" aria-label="Summary"></div>
     <div class="group"></div>
@@ -927,6 +939,7 @@ interface Refs {
   revFoot: HTMLElement;
   score: HTMLElement;
   brief: HTMLElement;
+  verdictLine: HTMLElement;
   all: HTMLButtonElement;
   partsHead: HTMLElement;
   parts: HTMLElement;
@@ -1206,6 +1219,7 @@ export function mountPanel(
     revFoot: q(shadow, '.rev-foot'),
     score: q(shadow, '.score'),
     brief: q(shadow, '.brief'),
+    verdictLine: q(shadow, '.verdict-line'),
     all: q(shadow, '.all') as HTMLButtonElement,
     partsHead: q(shadow, '.parts-h'),
     parts: q(shadow, '.parts'),
@@ -1657,6 +1671,7 @@ export function renderScanning(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief(null, false);
+  setVerdict('', false);
   setShowAll(false, false);
   setView('main');
   announced = '';
@@ -1819,6 +1834,15 @@ function syncAll(): void {
  *  bowed at a note, kinked like the mark's own wire where something was tripped. */
 const node = (shape: string): string =>
   `<svg class="b-node" width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path class="w-top" d="M8 0v5.5"/><path class="w-bot" d="M8 14.5V20"/>${shape}</svg>`;
+/** The verdict sentence. It arrives at once; when Granite's own sentence replaces the
+ *  device's, the two crossfade (rule 3). `null` puts the line away (no result). */
+function setVerdict(text: string | null, animate: boolean): void {
+  if (!refs) return;
+  const el = refs.verdictLine;
+  el.hidden = text === null;
+  swapText(el, text ?? '', animate && text !== '' && el.textContent !== '');
+}
+
 const BRIEF_GLYPH: Record<BriefRow['state'], string> = {
   clear: node(
     '<path class="w-top" d="M8 5.5v1.25"/><path class="w-bot" d="M8 13.25v1.25"/><circle class="w-shape" cx="8" cy="10" r="3.25"/>',
@@ -1907,14 +1931,12 @@ function renderBrief(list: BriefRow[] | null, animate: boolean): void {
           );
         }
         if (b.state === 'warning')
-          glyph
-            .querySelector('.w-shape')
-            ?.animate(TWANG, {
-              duration: 560,
-              delay: wait + (fresh ? 160 : 0),
-              easing: 'ease-out',
-              fill: 'backwards',
-            });
+          glyph.querySelector('.w-shape')?.animate(TWANG, {
+            duration: 560,
+            delay: wait + (fresh ? 160 : 0),
+            easing: 'ease-out',
+            fill: 'backwards',
+          });
       }
     }
     swapText(q(btn, '.b-line'), b.line, animate && btn.title !== '');
@@ -2419,6 +2441,7 @@ export function renderBlocked(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief([], false);
+  setVerdict(null, false);
   setShowAll(false, false);
   refs.reportBtn.hidden = true;
   refs.more.hidden = true;
@@ -2692,6 +2715,8 @@ export function renderResults(view: PanelView): void {
   renderCharts(view);
   const brief = view.brief ?? [];
   renderBrief(brief, animate);
+  // The sentence waits for the final result: it never advises on half a scan.
+  setVerdict(view.waiting ? '' : (view.verdict ?? ''), !reducedMotion());
   syncAll();
   const reportWas = r.reportBtn.hidden;
   r.reportBtn.hidden = view.canReport !== true || view.waiting;
@@ -2806,6 +2831,7 @@ export function renderError(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief([], false);
+  setVerdict(null, false);
   setShowAll(false, false);
   refs.reportBtn.hidden = true;
   refs.more.hidden = true;

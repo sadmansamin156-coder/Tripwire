@@ -126,6 +126,7 @@ export function panel(page: Page) {
     brief: root.locator('.brief-row'),
     briefRow: (key: string) => root.locator(`.brief-row[data-key="${key}"]`),
     showAll: root.locator('.all'),
+    verdictLine: root.locator('.verdict-line'),
     partsChart: root.locator('.card.parts'),
     rejChart: root.locator('.card.rej-chart'),
     revChart: root.locator('.card.rev-chart'),

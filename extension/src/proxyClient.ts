@@ -127,6 +127,41 @@ export async function callReport(
   }
 }
 
+/** [Ember, 6 Dec 2026] The verdict address sits beside the classify one. */
+export function verdictUrl(classifyUrl: string): string {
+  const swapped = classifyUrl.replace(/\/classify\/?$/, '/verdict');
+  return swapped !== classifyUrl ? swapped : `${classifyUrl.replace(/\/$/, '')}/verdict`;
+}
+
+const VerdictSchema = z.object({ verdict: z.string().max(400).nullable() });
+
+/** Granite's verdict on the brief's facts, or null when it has none to give (the
+ *  panel then keeps the sentence written on the device). */
+export async function callVerdict(
+  facts: string[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, PROXY_TIMEOUT_MS);
+  try {
+    const response = await fetchImpl(verdictUrl(await proxyUrl()), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ facts }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const parsed = VerdictSchema.safeParse(await response.json());
+    return parsed.success ? parsed.data.verdict : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** [Ember, 1 Dec 2026] The domain-age address sits beside the classify one too. */
 export function domainUrl(classifyUrl: string): string {
   const swapped = classifyUrl.replace(/\/classify\/?$/, '/domain');

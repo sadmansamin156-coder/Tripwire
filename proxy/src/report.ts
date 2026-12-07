@@ -27,8 +27,16 @@ Rules:
   violation, fraud or a scam, and do not guess anyone's intent.
 - No greeting, no sign-off, no headings, no lists. Plain text only.`;
 
-const LEGAL_WORDS =
+export const LEGAL_WORDS =
   /\b(illegal\w*|unlawful\w*|breach\w*|violat\w*|fraud\w*|scam\w*|criminal\w*|deliberately|intentionally|lie[sd]?|lying)\b/i;
+
+/** [Ember, 6 Dec 2026] Every number in the text comes from the facts: Granite may not
+ *  invent one. Shared with the verdict sentence. */
+export function onlyKnownNumbers(text: string, facts: string[]): boolean {
+  const known = new Set(facts.join(' ').match(/\d+(?:[.,]\d+)?/g) ?? []);
+  const said = text.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  return said.every((n) => known.has(n));
+}
 
 /** True when Granite's paragraph is fit for the report. */
 export function isUsableSummary(summary: string, facts: string[]): boolean {
@@ -36,10 +44,7 @@ export function isUsableSummary(summary: string, facts: string[]): boolean {
   if (words.length < 12 || words.length > 110) return false;
   if (LEGAL_WORDS.test(summary)) return false;
   if (/^\s*(#|-|\*|\d+\.)/m.test(summary)) return false;
-  // Every number in the summary must come from the facts.
-  const known = new Set(facts.join(' ').match(/\d+(?:[.,]\d+)?/g) ?? []);
-  const said = summary.match(/\d+(?:[.,]\d+)?/g) ?? [];
-  return said.every((n) => known.has(n));
+  return onlyKnownNumbers(summary, facts);
 }
 
 /** The summary built from the facts alone, for a mock backend or a rejected answer. */

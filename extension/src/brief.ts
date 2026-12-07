@@ -40,6 +40,10 @@ export interface BriefInput {
   off: string[];
   /** [Ember, 6 Dec 2026] What past buyers' reviews on the page say, as Granite sorted
    *  them: reviews read, delivery outcomes with their counts, the commonest complaint. */
+  /** [Ember, 6 Dec 2026] What the page states on delivery and returns, each in its
+   *  short form, and whether this is a page a purchase passes through. */
+  delivery?: { arrives: string | null; shipping: string | null; returns: string | null } | null;
+  buyingPage: boolean;
   buyers?:
     | {
         total: number;
@@ -165,11 +169,18 @@ function withComplaint(r: BriefRow | null, input: BriefInput): BriefRow | null {
   };
 }
 
-/** How past buyers' deliveries went, from their reviews on this page. */
+/** What the page states on delivery and returns, then how past buyers' deliveries
+ *  went. Shown when either has something to say, or on a buying page, where saying
+ *  nothing is itself worth knowing. Buyers' outcomes alone decide a warning. */
 function deliveryRow(input: BriefInput): BriefRow | null {
+  if (input.off.includes('delivery')) return null;
+  const facts = input.delivery;
+  const stated = [facts?.arrives, facts?.shipping, facts?.returns].filter(
+    (part): part is string => typeof part === 'string',
+  );
   const sorted = input.buyers?.delivery ?? [];
   const n = sorted.reduce((sum, d) => sum + d.count, 0);
-  if (n === 0) return null;
+  if (stated.length === 0 && n === 0 && !input.buyingPage) return null;
   const of = (outcome: string): number => sorted.find((d) => d.outcome === outcome)?.count ?? 0;
   const row = (state: BriefState, line: string): BriefRow => ({
     key: 'delivery',
@@ -180,12 +191,22 @@ function deliveryRow(input: BriefInput): BriefRow | null {
   const said = (k: number, what: string): string =>
     `${String(k)} of ${String(n)} buyers say it ${what}`;
   const lost = of('not_arrived');
-  if (lost >= 2 || lost * 5 >= n) return row('warning', said(lost, 'never arrived'));
+  if (lost >= 2 || (n > 0 && lost * 5 >= n)) return row('warning', said(lost, 'never arrived'));
   if (of('late') > of('on_time')) return row('note', said(of('late'), 'came late'));
-  if (of('on_time') > 0) return row('clear', said(of('on_time'), 'came on time'));
+  if (stated.length === 0 && n === 0)
+    return row('note', 'No delivery date or returns policy stated');
   // Nobody says it came on time: the row says what they do say.
-  if (of('late') > 0) return row('note', said(of('late'), 'came late'));
-  return row('note', said(of('damaged'), 'arrived damaged'));
+  const buyers =
+    n === 0
+      ? []
+      : of('on_time') > 0
+        ? [said(of('on_time'), 'came on time')]
+        : [said(of('damaged'), 'arrived damaged')];
+  // [Ember, 6 Dec 2026] Not in the plan's table: when fewer than half of those who spoke
+  // of delivery say it came on time, the row is a note. "2 of 6 came on time" in green
+  // would read as good news.
+  const quiet = facts?.returns !== 'No returns' && (n === 0 || of('on_time') * 2 >= n);
+  return row(quiet ? 'clear' : 'note', [...stated, ...buyers].join('. '));
 }
 
 /** The rows, always in the same order: Site, Trackers, Pressure, Price, Reviews, Delivery. */

@@ -22,6 +22,7 @@ export const CHECKS: { id: string; label: string; group: CheckGroup }[] = [
   { id: 'deals', label: 'Deal maths', group: 'Prices' },
   { id: 'site', label: 'Site check', group: 'Site' },
   { id: 'payment', label: 'Payment check', group: 'Site' },
+  { id: 'delivery', label: 'Delivery and returns', group: 'Site' },
   { id: 'reviews', label: 'Review check', group: 'Site' },
   { id: 'trackers', label: 'Trackers', group: 'Tracking' },
   { id: 'history', label: 'Remember claims across visits', group: 'Memory' },

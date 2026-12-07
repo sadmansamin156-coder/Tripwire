@@ -22,6 +22,7 @@ const base: BriefInput = {
   hasReviews: false,
   pending: 0,
   off: [],
+  buyingPage: false,
 };
 
 const brief = (over: Partial<BriefInput>): BriefRow[] => buildBrief({ ...base, ...over });
@@ -58,8 +59,9 @@ describe('brief – which rows are shown', () => {
     ]);
   });
 
-  it('never builds a Delivery row in this step', () => {
+  it('Delivery is shown only with something to say, or on a buying page', () => {
     expect(row({ isShop: true, hasReviews: true }, 'delivery')).toBeUndefined();
+    expect(row({ isShop: true, buyingPage: true }, 'delivery')).toBeDefined();
   });
 });
 
@@ -349,5 +351,81 @@ describe('brief – the summary beside the dial', () => {
     expect(calmSummary(brief({ hasReviews: true, reviews: [{ title: 'Says 4.8 stars' }] }))).toBe(
       'Other things to know below',
     );
+  });
+});
+
+// [Ember, 6 Dec 2026] Delivery: what the page states, beside what buyers got.
+describe('brief – Delivery', () => {
+  const stated = {
+    arrives: 'Arrives 12 to 15 Dec',
+    shipping: '$6.95 shipping',
+    returns: 'Returns within 30 days',
+  };
+  const buyers = (on: number, late: number, lost: number) => ({
+    total: 20,
+    delivery: [
+      { outcome: 'on_time', count: on },
+      { outcome: 'late', count: late },
+      { outcome: 'not_arrived', count: lost },
+    ].filter((d) => d.count > 0),
+  });
+
+  it('clear: the parts the page states, in order, using only those found', () => {
+    expect(row({ isShop: true, delivery: stated }, 'delivery')).toMatchObject({
+      state: 'clear',
+      line: 'Arrives 12 to 15 Dec. $6.95 shipping. Returns within 30 days',
+    });
+    expect(
+      row(
+        { isShop: true, delivery: { arrives: null, shipping: 'Free shipping', returns: null } },
+        'delivery',
+      )?.line,
+    ).toBe('Free shipping');
+  });
+
+  it('clear: then how many buyers say it came on time', () => {
+    expect(
+      row({ isShop: true, delivery: stated, buyers: buyers(4, 1, 0) }, 'delivery'),
+    ).toMatchObject({
+      state: 'clear',
+      line: 'Arrives 12 to 15 Dec. $6.95 shipping. Returns within 30 days. 4 of 5 buyers say it came on time',
+    });
+  });
+
+  it('note: "No returns" is never a clear answer', () => {
+    expect(
+      row(
+        { isShop: true, delivery: { arrives: null, shipping: null, returns: 'No returns' } },
+        'delivery',
+      ),
+    ).toMatchObject({ state: 'note', line: 'No returns' });
+  });
+
+  it('note: a buying page that states nothing', () => {
+    expect(row({ isShop: true, buyingPage: true }, 'delivery')).toMatchObject({
+      state: 'note',
+      line: 'No delivery date or returns policy stated',
+    });
+  });
+
+  it("buyers' outcomes still decide: late outnumbering on time, and never arrived", () => {
+    expect(
+      row({ isShop: true, delivery: stated, buyers: buyers(1, 3, 0) }, 'delivery'),
+    ).toMatchObject({
+      state: 'note',
+      line: '3 of 4 buyers say it came late',
+    });
+    expect(
+      row({ isShop: true, delivery: stated, buyers: buyers(5, 0, 2) }, 'delivery'),
+    ).toMatchObject({
+      state: 'warning',
+      line: '2 of 7 buyers say it never arrived',
+    });
+  });
+
+  it('switched off: no row at all', () => {
+    expect(
+      row({ isShop: true, buyingPage: true, delivery: stated, off: ['delivery'] }, 'delivery'),
+    ).toBeUndefined();
   });
 });

@@ -107,7 +107,7 @@ export function panel(page: Page) {
     dialog: root.locator('.panel'),
     // [Ember, 30 Nov 2026] Findings only; deal maths rows are counted on their own.
     rows: root.locator(
-      '.row:not(.deal):not(.tracker):not(.review):not(.rej):not(.timer):not(.jrow):not(.safe):not(.buyer)',
+      '.row:not(.deal):not(.tracker):not(.review):not(.rej):not(.timer):not(.jrow):not(.safe):not(.buyer):not(.stated-row)',
     ),
     deals: root.locator('.row.deal'),
     dealsHeader: root.locator('.deals-h'),

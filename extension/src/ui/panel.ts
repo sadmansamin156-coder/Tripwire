@@ -113,6 +113,9 @@ export interface PanelView {
   reviewSource?: string | null;
   /** [Ember, 6 Dec 2026] What past buyers' reviews say, as Granite sorted them. */
   buyers?: BuyersView | null;
+  /** [Ember, 6 Dec 2026] What the page states on delivery and returns, a row for each
+   *  part, and the line that sets its promise beside the times buyers state. */
+  delivery?: { stated: { id: string; label: string; line: string }[]; gap: string | null };
   /** Something worth reporting was found, and the scan is final. */
   canReport?: boolean;
   /** [Ember, 1 Dec 2026] Analytics: findings a proof measured, the points each
@@ -482,10 +485,10 @@ ${REPORT_CSS}
 .trackers .icon { margin-top: 2px; align-self: flex-start; }
 .trk-foot, .foot { margin: 6px 14px 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
 /* [Ember, 1 Dec 2026] Review check: rows that take the shopper to the reviews. */
-:is(.reviews, .dlv, .say) .row { gap: 8px; }
-:is(.reviews, .dlv, .say) .row + .row::before { left: 38px; }
-:is(.reviews, .dlv, .say) .icon { margin-top: 2px; align-self: flex-start; }
-:is(.reviews, .dlv, .say) .conf { color: var(--tw-accent); }
+:is(.reviews, .dlv, .say, .stated) .row { gap: 8px; }
+:is(.reviews, .dlv, .say, .stated) .row + .row::before { left: 38px; }
+:is(.reviews, .dlv, .say, .stated) .icon { margin-top: 2px; align-self: flex-start; }
+:is(.reviews, .dlv, .say, .stated) .conf { color: var(--tw-accent); }
 .rev-foot + .say-h { margin-top: 16px; }
 /* "After you pressed Reject": facts, like the tracker list. */
 .reject .row { gap: 8px; cursor: default; }
@@ -549,6 +552,7 @@ ${REPORT_CSS}
 .dlv-chart [data-outcome='late'] .ch-bar { background: var(--tw-amber); }
 .dlv-chart :is([data-outcome='not_arrived'], [data-outcome='damaged']) .ch-bar { background: var(--tw-red); }
 .dlv-chart + .dlv { margin-top: 8px; }
+.stated + .dlv-h { margin-top: 16px; }
 .row.buyer .expl { font-style: normal; }
 /* [Ember, 6 Dec 2026] Settings under More. The switch is the settings page's, in the
    instrument's terms: bone when on, since colour is kept for readings. */
@@ -1004,10 +1008,13 @@ const PANEL_HTML = `
         'delivery',
         'Delivery',
         `
+        <h3 class="sect stated-h" id="tw-stated-h" hidden>What this page states</h3>
+        <div class="group stated" role="list" aria-labelledby="tw-stated-h" hidden></div>
         <h3 class="sect dlv-h" id="tw-dlv-h" hidden>How past deliveries went</h3>
         <div class="card dlv-chart" hidden></div>
         <div class="group dlv" role="list" aria-labelledby="tw-dlv-h" hidden></div>
         <p class="foot dlv-foot" hidden></p>
+        <p class="foot dlv-gap" hidden></p>
       `,
       )}${sec(
         'trackers',
@@ -1805,6 +1812,7 @@ export function renderScanning(): void {
   renderReject(null);
   renderReviews([], null);
   renderBuyers(null);
+  renderStated(undefined);
   renderTimers([]);
   renderJourney(null);
   renderSite(null);
@@ -2484,9 +2492,43 @@ function renderReviews(notes: ReviewView[], source: string | null): void {
 /** Shows which of a note's places the page is now showing, e.g. "2 of 3". */
 export function setReviewStep(id: string, step: number, count: number): void {
   const row = refs?.moreView.querySelector<HTMLElement>(
-    `:is(.reviews, .dlv, .say) [data-id="${CSS.escape(id)}"] .conf`,
+    `:is(.reviews, .dlv, .say, .stated) [data-id="${CSS.escape(id)}"] .conf`,
   );
   if (row) row.textContent = count > 1 ? `${String(step)} of ${String(count)}` : 'Shown';
+}
+
+let statedKey = '';
+
+/** [Ember, 6 Dec 2026] What the page itself states on delivery and returns: a row for
+ *  each part found, which goes to the place that states it. */
+function renderStated(view: PanelView['delivery']): void {
+  if (!refs) return;
+  const key = JSON.stringify(view ?? null);
+  if (key === statedKey) return;
+  statedKey = key;
+  const head = q(refs.moreView, '.stated-h');
+  const list = q(refs.moreView, '.stated');
+  const gap = q(refs.moreView, '.dlv-gap');
+  const stated = view?.stated ?? [];
+  head.hidden = list.hidden = stated.length === 0;
+  gap.hidden = !view?.gap;
+  gap.textContent = view?.gap ?? '';
+  list.replaceChildren();
+  for (const f of stated) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'row stated-row';
+    btn.dataset.id = f.id;
+    btn.setAttribute('role', 'listitem');
+    btn.innerHTML =
+      `<span class="icon" aria-hidden="true">${icons.info}</span>` +
+      '<span class="main"><span class="head"><span class="title"></span><span class="conf">View</span></span><span class="expl"></span></span>';
+    q(btn, '.title').textContent = f.line;
+    q(btn, '.expl').textContent = f.label;
+    btn.setAttribute('aria-label', `${f.label}: the page states ${f.line}. Shows it on the page.`);
+    btn.addEventListener('click', () => callbacks?.activate(f.id));
+    list.appendChild(btn);
+  }
 }
 
 let buyersKey = '';
@@ -2623,7 +2665,7 @@ function syncSections(view: PanelView | null, brief: BriefRow[]): void {
     site: view?.safety?.length ?? 0,
     price: view?.deals?.length ?? 0,
     reviews: view?.reviews?.length ?? 0,
-    delivery: view?.buyers?.mention ?? 0,
+    delivery: (view?.buyers?.mention ?? 0) + (view?.delivery?.stated.length ?? 0),
     trackers: view?.trackers?.length ?? 0,
   };
   let any = false;
@@ -2741,6 +2783,7 @@ export function renderBlocked(): void {
   renderReject(null);
   renderReviews([], null);
   renderBuyers(null);
+  renderStated(undefined);
   renderTimers([]);
   renderJourney(null);
   renderSite(null);
@@ -3016,6 +3059,7 @@ export function renderResults(view: PanelView): void {
   renderReject(view.reject ?? null);
   renderReviews(view.reviews ?? [], view.reviewSource ?? null);
   renderBuyers(view.buyers ?? null);
+  renderStated(view.delivery);
   renderTimers(view.waiting ? [] : (view.timers ?? []));
   renderJourney(view.waiting ? null : (view.journey ?? null));
   renderSite(view.waiting ? null : (view.site ?? null));
@@ -3135,6 +3179,7 @@ export function renderError(): void {
   renderReject(null);
   renderReviews([], null);
   renderBuyers(null);
+  renderStated(undefined);
   renderTimers([]);
   renderJourney(null);
   renderSite(null);

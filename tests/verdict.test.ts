@@ -26,6 +26,7 @@ const base: BriefInput = {
   hasReviews: false,
   pending: 0,
   off: [],
+  buyingPage: false,
 };
 
 describe('verdict – what Granite may say', () => {

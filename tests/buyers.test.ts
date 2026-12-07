@@ -222,6 +222,7 @@ describe('buyers – the brief', () => {
     hasReviews: true,
     pending: 0,
     off: [],
+    buyingPage: false,
   };
   const delivery = (on: number, late: number, lost: number, damaged = 0) =>
     buildBrief({
@@ -247,6 +248,8 @@ describe('buyers – the brief', () => {
       line: '1 of 5 buyers say it never arrived',
     });
     expect(delivery(5, 0, 1)?.state).toBe('clear');
+    // Fewer than half on time is a note, though nobody lost a parcel.
+    expect(delivery(1, 1, 0, 1)?.state).toBe('note');
   });
 
   it('note: more came late than on time', () => {

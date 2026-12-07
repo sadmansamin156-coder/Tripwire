@@ -138,7 +138,14 @@ test.describe('scan results on the Demo Shop', () => {
     await expect(p.credit).toHaveText('Checked by IBM Granite');
     // [Ember, 6 Dec 2026] The brief answers above the findings; then where the 27 lost
     // points went.
-    await expect(p.brief.locator('.b-label')).toHaveText(['Site', 'Trackers', 'Pressure', 'Price']);
+    // [Ember, 6 Dec 2026] A shop's page that states its delivery terms answers on Delivery too.
+    await expect(p.brief.locator('.b-label')).toHaveText([
+      'Site',
+      'Trackers',
+      'Pressure',
+      'Price',
+      'Delivery',
+    ]);
     await expect(p.briefRow('pressure').locator('.b-line')).toHaveText(
       '3 possible tricks, none proven',
     );
@@ -639,9 +646,7 @@ test.describe('motion rules', () => {
     await page.goto(`${SHOP}/product.html`);
     await clickToolbar(worker);
     await waitForFinal(page);
-    const group = page.locator(
-      'tripwire-root .group:not(.deals):not(.trackers):not(.reject):not(.reviews):not(.jrn):not(.timers):not(.safety)',
-    );
+    const group = page.locator('tripwire-root .scroll > .group');
     const box = await group.boundingBox();
     if (!box) throw new Error('no group');
     const before = await page.evaluate(() => window.scrollY);
@@ -721,7 +726,14 @@ test.describe('brief', () => {
     await clickToolbar(worker);
     await waitForFinal(page);
     const p = panel(page);
-    await expect(p.brief.locator('.b-label')).toHaveText(['Site', 'Trackers', 'Pressure', 'Price']);
+    // [Ember, 6 Dec 2026] A shop's page that states its delivery terms answers on Delivery too.
+    await expect(p.brief.locator('.b-label')).toHaveText([
+      'Site',
+      'Trackers',
+      'Pressure',
+      'Price',
+      'Delivery',
+    ]);
     for (const row of await p.brief.all()) await expect(row).toHaveAttribute('data-state', 'clear');
     await expect(p.summary).toHaveText('Nothing looked suspicious');
     await expect(p.calm).toContainText('Nothing to flag on this page.');
@@ -2009,7 +2021,7 @@ test.describe('settings in the panel', () => {
     const root = await openSettings(page);
     await expect(root.locator('.set-forget')).toHaveText('Nothing remembered');
     await expect(root.locator('.set-forget')).toBeDisabled();
-    await expect(root.locator('.switch')).toHaveCount(17);
+    await expect(root.locator('.switch')).toHaveCount(18);
     // The probe stops a pixel inside each edge: 42 measured is a 44 pt target.
     expect(await hitBox(page, 'tripwire-root', '.more-body .switch')).toBeGreaterThanOrEqual(42);
     expect(await hitBox(page, 'tripwire-root', '.set-all')).toBeGreaterThanOrEqual(42);
@@ -2029,7 +2041,8 @@ test.describe('buyers and delivery', () => {
     await waitForFinal(page);
     const p = panel(page);
     const row = p.briefRow('delivery');
-    await expect(row).toHaveAttribute('data-state', 'clear');
+    // Two of six on time is not good news: a note, never a clear answer.
+    await expect(row).toHaveAttribute('data-state', 'note');
     await expect(row.locator('.b-line')).toHaveText('2 of 6 buyers say it came on time');
     await openMore(page, 'delivery');
     const sec = p.root.locator('details[data-sec="delivery"]');
@@ -2077,13 +2090,16 @@ test.describe('buyers and delivery', () => {
     expect(await hitBox(page, 'tripwire-root', '.row.buyer')).toBeGreaterThanOrEqual(42);
   });
 
-  test('a page with no reviews has no Delivery row and no block', async ({ page, worker }) => {
+  test('a page with no reviews says nothing of past buyers', async ({ page, worker }) => {
     await page.goto(`${SHOP}/clean.html`);
     await clickToolbar(worker);
     await waitForFinal(page);
-    await expect(panel(page).briefRow('delivery')).toHaveCount(0);
-    await openMore(page);
-    await expect(panel(page).root.locator('details[data-sec="delivery"]')).toBeHidden();
+    // The page states its own terms, so the row is there; no buyer is spoken for.
+    await expect(panel(page).briefRow('delivery').locator('.b-line')).not.toContainText('buyers');
+    await openMore(page, 'delivery');
+    const sec = panel(page).root.locator('details[data-sec="delivery"]');
+    await expect(sec.locator('.dlv-h')).toBeHidden();
+    await expect(sec.locator('.row.buyer')).toHaveCount(0);
   });
 
   test('the review check switched off: no reviews are read', async ({ page, worker }) => {
@@ -2092,6 +2108,68 @@ test.describe('buyers and delivery', () => {
     await clickToolbar(worker);
     await waitForFinal(page);
     await expect(panel(page).briefRow('delivery')).toHaveCount(0);
+    await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
+  });
+});
+
+// [Ember, 6 Dec 2026] Delivery and returns: what the page itself promises.
+test.describe('delivery stated', () => {
+  test('product page: the row states all three parts, and each goes to its place', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.briefRow('delivery')).toHaveAttribute('data-state', 'clear');
+    await expect(p.briefRow('delivery').locator('.b-line')).toHaveText(
+      'Arrives 12 to 15 Dec. $6.95 shipping. Returns within 30 days',
+    );
+    await openMore(page, 'delivery');
+    const sec = p.root.locator('details[data-sec="delivery"]');
+    await expect(sec.locator('.stated-h')).toHaveText('What this page states');
+    await expect(sec.locator('.stated-row .title')).toHaveText([
+      'Arrives 12 to 15 Dec',
+      '$6.95 shipping',
+      'Returns within 30 days',
+    ]);
+    await expect(sec.locator('.dlv-h')).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await sec.locator('.stated-row').first().click();
+    await expect(page.locator('.delivery-line')).toBeInViewport();
+    expect(await hitBox(page, 'tripwire-root', '.stated-row')).toBeGreaterThanOrEqual(42);
+    // What a page states is never a finding.
+    await expect(p.rows.filter({ hasText: 'Arrives' })).toHaveCount(0);
+  });
+
+  test('checkout: "Final sale: no returns" makes the row a note', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/checkout.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const row = panel(page).briefRow('delivery');
+    await expect(row).toHaveAttribute('data-state', 'note');
+    await expect(row.locator('.b-line')).toContainText('No returns');
+  });
+
+  test('a page that is not a shop has no Delivery row; switched off, a shop has none', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await stubTrackers(context);
+    await page.goto(`${SHOP}/tracking.html`);
+    await page.waitForLoadState('load');
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(panel(page).briefRow('delivery')).toHaveCount(0);
+    await worker.evaluate(() => chrome.storage.local.set({ checksOff: ['delivery'] }));
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(panel(page).briefRow('delivery')).toHaveCount(0);
+    await openMore(page);
+    await expect(panel(page).root.locator('details[data-sec="delivery"]')).toBeHidden();
     await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
   });
 });

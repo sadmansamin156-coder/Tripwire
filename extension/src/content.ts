@@ -18,6 +18,12 @@ import { addressesOnPage, findTrackers, pendingBanners, type Tracker } from './d
 import { watchConsent, type RejectView } from './detect/consentWatch.js';
 import { checkReviews, reviewTexts, type ReviewCheck } from './detect/reviews.js';
 import { buildBuyers, buyersBrief, buyersEls, buyersView, type Buyers } from './buyers.js';
+import {
+  deliveryGap,
+  readDelivery,
+  type DeliveryFacts,
+  type DeliveryPart,
+} from './detect/delivery.js';
 import type { BuyersReply } from './proxyClient.js';
 import { isBlockedPage } from './detect/blocked.js';
 import { applyHistoryCheck } from './proof/history.js';
@@ -132,6 +138,8 @@ interface Scan {
   /** [Ember, 6 Dec 2026] Past buyers' reviews as Granite sorted them (null until it
    *  answers, or when the page shows fewer than five reviews). */
   buyers: Buyers | null;
+  /** [Ember, 6 Dec 2026] What the page states on delivery and returns (shops only). */
+  delivery: DeliveryFacts | null;
 }
 
 /** Final results per URL for this page's life; Rescan clears the entry. */
@@ -291,6 +299,7 @@ interface Detected {
   lookups: LookupLink[];
   since: number | null;
   isShop: boolean;
+  delivery: DeliveryFacts | null;
 }
 
 function detect(): Detected {
@@ -347,6 +356,8 @@ function detect(): Detected {
     lookups,
     since: safe.since,
     isShop: safe.isShop,
+    // [Ember, 6 Dec 2026] What a shop's page states on delivery and returns.
+    delivery: safe.isShop && !checksOff.has('delivery') ? readDelivery(document, isShown) : null,
   };
 }
 
@@ -476,6 +487,7 @@ async function run(force: boolean): Promise<void> {
       lookups,
       since,
       isShop: found.isShop,
+      delivery: found.delivery,
       verdict: null,
       buyers: null,
     };
@@ -525,6 +537,7 @@ async function run(force: boolean): Promise<void> {
       lookups,
       since,
       isShop: found.isShop,
+      delivery: found.delivery,
       verdict: null,
       buyers: null,
     };
@@ -577,6 +590,8 @@ function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
       reviews.source !== null ||
       reviews.count > 0,
     buyers: scan.buyers ? buyersBrief(scan.buyers) : undefined,
+    delivery: scan.delivery,
+    buyingPage: pageKind(location.href, document.title) !== null,
     pending,
     off: [...checksOff],
   });
@@ -622,7 +637,8 @@ function render(animate: boolean): void {
       count: els.length,
     })),
     reviewSource: current.reviews.source,
-    buyers: current.buyers ? buyersView(current.buyers) : null,
+    buyers: buyersShown(current),
+    delivery: deliveryView(current),
     canReport: hasReportable(reportInput(current, shown)),
     measured: shown.filter((f) => current?.candidates.find((c) => c.id === f.id)?.proof === true)
       .length,
@@ -650,6 +666,38 @@ function render(animate: boolean): void {
 
 function latestScan(): Scan | null {
   return current;
+}
+
+const PART_LABEL: Record<DeliveryPart, string> = {
+  arrives: 'When it arrives',
+  shipping: 'Shipping',
+  returns: 'Returns',
+};
+
+/** What past buyers say, for the panel: without the delivery part when that check is off. */
+function buyersShown(scan: Scan): ReturnType<typeof buyersView> | null {
+  if (!scan.buyers) return null;
+  const view = buyersView(scan.buyers);
+  return checksOff.has('delivery') ? { ...view, delivery: [], mention: 0, times: null } : view;
+}
+
+/** What the page states, a row for each part found, and the promise beside buyers' times. */
+function deliveryView(scan: Scan): {
+  stated: { id: string; label: string; line: string }[];
+  gap: string | null;
+} {
+  const facts = scan.delivery;
+  const parts: DeliveryPart[] = ['arrives', 'shipping', 'returns'];
+  return {
+    stated: parts.flatMap((part) => {
+      const line = facts?.[part];
+      return line ? [{ id: `dlv:${part}`, label: PART_LABEL[part], line }] : [];
+    }),
+    gap: deliveryGap(
+      facts?.arrives ?? null,
+      checksOff.has('delivery') ? [] : (scan.buyers?.delivery.flatMap((d) => d.days) ?? []),
+    ),
+  };
 }
 
 /** [Ember, 6 Dec 2026] Past buyers' reviews, read by Granite once per scan, when the
@@ -1037,6 +1085,14 @@ function activate(id: string): void {
   const deal = current?.deals.find((d) => d.id === id);
   if (deal) {
     deal.el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    return;
+  }
+  // [Ember, 6 Dec 2026] A row of what the page states goes to where it states it.
+  if (id.startsWith('dlv:')) {
+    const el = current?.delivery?.where[id.slice(4) as DeliveryPart];
+    if (!el) return;
+    el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    flash(el);
     return;
   }
   // [Ember, 1 Dec 2026] A countdown row takes the shopper to the countdown itself.

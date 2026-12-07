@@ -251,7 +251,9 @@ test.describe('scan results on the Demo Shop', () => {
     const p = panel(page);
     await expect(p.rows).toHaveCount(0);
     await expect(p.numeral).toHaveText('100');
-    await expect(p.trackersHeader).toHaveText('Trackers on this page');
+    // [Ember, 6 Dec 2026] The detail waits under More.
+    await openMore(page, 'trackers');
+    await expect(p.trackersHeader).toHaveText('Trackers');
     await expect(p.trackers).toHaveCount(4);
     expect(await p.trackers.locator('.title').allInnerTexts()).toEqual([
       'Hotjar',
@@ -351,7 +353,9 @@ test.describe('scan results on the Demo Shop', () => {
     const p = panel(page);
     await expect(p.rows).toHaveCount(0);
     await expect(p.numeral).toHaveText('100');
-    await expect(p.reviewsHeader).toHaveText('Review check');
+    // [Ember, 6 Dec 2026] The detail waits under More.
+    await openMore(page, 'reviews');
+    await expect(p.reviewsHeader).toHaveText('Reviews');
     expect(await p.reviews.locator('.title').allInnerTexts()).toEqual([
       'Says 4.8 stars; its own breakdown averages 3.2',
       'Says 1,284 reviews; the breakdown adds up to 870',
@@ -1290,6 +1294,8 @@ for (const scheme of ['light', 'dark'] as const) {
       const p = panel(page);
       const row = p.root.locator('.row.timer').first();
       await expect(row).toHaveAttribute('data-state', 'first');
+      // [Ember, 6 Dec 2026] The countdown check waits under More, in Proof.
+      await openMore(page, 'proof');
       await expect(row.locator('.expl')).toHaveText(/Reload the page in a while/);
       await p.close.click();
       await page.waitForTimeout(6000);
@@ -1297,6 +1303,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await clickToolbar(worker);
       await waitForFinal(page);
       await expect(row).toHaveAttribute('data-state', 'reset');
+      await openMore(page, 'proof');
       await expect(row.locator('.title')).toHaveText('Restarted when the page loaded again');
       await expect(row.locator('.expl')).toHaveText(/A real countdown would read/);
       await row.scrollIntoViewIfNeeded();
@@ -1323,6 +1330,8 @@ for (const scheme of ['light', 'dark'] as const) {
         if (step !== 'checkout') await panel(page).close.click();
       }
       const p = panel(page);
+      // [Ember, 6 Dec 2026] The journey waits under More, in Prices and deals.
+      await openMore(page, 'price');
       await expect(p.root.locator('.jrn-h')).toBeVisible();
       await expect(p.root.locator('.jrn-chart .ch-cv')).toHaveText(['$49.00', '$55.99', '$68.36']);
       await expect(p.root.locator('.jrn-chart .ch-note')).toHaveText(
@@ -1343,6 +1352,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.screenshot({ path: `${SCREENS}/${scheme}-journey.png` });
       // Three checks of this site: the trend has three points, the last labelled.
       const site = p.root.locator('.site-chart');
+      await openMore(page, 'proof');
       await expect(site.locator('.ch-dot')).toHaveCount(3);
       await expect(site.locator('.ch-note')).toHaveText(
         /^3 checks since .+\. Lowest \d+, average \d+\.$/,
@@ -1489,6 +1499,8 @@ test.describe('protection', () => {
       '_blank',
     );
     // A note with a place on the page shows it.
+    // [Ember, 6 Dec 2026] The site check waits under More; a warning opens it.
+    await openMore(page, 'site');
     const email = p.safety.filter({ hasText: 'Gmail' });
     await email.click();
     await expect(page.locator('footer p')).toBeInViewport();
@@ -1676,6 +1688,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto(`${SCAM}/checkout`);
       await clickToolbar(worker);
       await waitForFinal(page);
+      await openMore(page, 'site');
       await panel(page).safeHeader.scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${SCREENS}/${scheme}-sitecheck.png` });
@@ -1786,5 +1799,110 @@ test.describe('verdict', () => {
     const p = panel(page);
     await expect(p.band).toHaveText('Not checked');
     await expect(p.verdictLine).toBeHidden();
+  });
+});
+
+// [Ember, 6 Dec 2026] More, "This page": the detail sections.
+test.describe('more view sections', () => {
+  const secs = (page: import('@playwright/test').Page) =>
+    page.locator('tripwire-root').locator('details.sec');
+  const shown = async (page: import('@playwright/test').Page): Promise<string[]> =>
+    secs(page).evaluateAll((els) =>
+      els
+        .filter((el) => !(el as HTMLElement).hidden)
+        .map((el) => (el as HTMLElement).dataset.sec ?? ''),
+    );
+
+  test('a section with nothing in it is absent; counts and lines follow the brief', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await stubTrackers(context);
+    await page.goto(`${SHOP}/tracking.html`);
+    await page.waitForLoadState('load');
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const line = await panel(page).briefRow('trackers').locator('.b-line').innerText();
+    await openMore(page);
+    // Nothing lowered the score and nothing else was found: Trackers stands alone.
+    expect(await shown(page)).toEqual(['trackers']);
+    const trackers = secs(page).and(page.locator('[data-sec="trackers"]'));
+    await expect(trackers.locator('.sec-title')).toHaveText('Trackers');
+    await expect(trackers.locator('.sec-count')).toHaveText('4');
+    await expect(trackers.locator('.sec-line')).toHaveText(line);
+    // A note is not a warning: the section waits closed.
+    expect(await trackers.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
+  });
+
+  test('a warning section starts open, and the buyer closing it stands', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/reviews.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await openMore(page);
+    const reviews = secs(page).and(page.locator('[data-sec="reviews"]'));
+    expect(await reviews.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true);
+    await expect(reviews.locator('.sec-count')).toHaveText('6');
+    await expect(panel(page).reviews.first()).toBeVisible();
+    // A review's "View" link still takes the page to the review, from inside More.
+    const copies = panel(page).reviews.nth(2);
+    await copies.click();
+    await expect(page.locator('.review-body').nth(0)).toBeInViewport();
+    await reviews.locator('summary').click();
+    await page.waitForTimeout(320);
+    await expect(panel(page).reviews.first()).toBeHidden();
+  });
+
+  test('keyboard: Tab reaches each summary, Enter opens and closes it, at 44 pt', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await openMore(page);
+    const names = await shown(page);
+    expect(names.length).toBeGreaterThan(1);
+    await expect(
+      secs(page).and(page.locator('[data-sec="proof"]')).locator('.sec-line'),
+    ).toHaveText('How the score of 69 was reached');
+    const focused = (): Promise<string> =>
+      page.evaluate(() => {
+        const el = document.querySelector('tripwire-root')?.shadowRoot?.activeElement;
+        return el?.tagName === 'SUMMARY' ? (el.parentElement?.dataset.sec ?? '') : '';
+      });
+    const reached: string[] = [];
+    for (let i = 0; i < 40 && reached.length < names.length; i++) {
+      await page.keyboard.press('Tab');
+      const sec = await focused();
+      if (sec && !reached.includes(sec)) reached.push(sec);
+    }
+    expect(reached).toEqual(names);
+    const last = secs(page).and(page.locator(`[data-sec="${names[names.length - 1] ?? ''}"]`));
+    const was = await last.evaluate((el) => (el as HTMLDetailsElement).open);
+    await page.keyboard.press('Enter');
+    expect(await last.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(!was);
+    await page.keyboard.press('Enter');
+    expect(await last.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(was);
+    expect(
+      await hitBox(page, 'tripwire-root', 'details.sec:not([hidden]) > summary'),
+    ).toBeGreaterThanOrEqual(44);
+  });
+
+  test('a page that could not be checked has no sections, and says so', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/blocked.html`);
+    await clickToolbar(worker);
+    await expect(panel(page).band).toHaveText('Not checked');
+    await openMore(page);
+    expect(await shown(page)).toEqual([]);
+    await expect(page.locator('tripwire-root').locator('.more-empty')).toHaveText(
+      'Nothing more to show for this page.',
+    );
   });
 });

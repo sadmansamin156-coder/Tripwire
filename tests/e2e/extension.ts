@@ -116,7 +116,7 @@ export function panel(page: Page) {
     rejectHeader: root.locator('.rej-h'),
     rejectFoot: root.locator('.rej-foot'),
     reviews: root.locator('.row.review'),
-    reviewsHeader: root.locator('.rev-h'),
+    reviewsHeader: root.locator('details[data-sec="reviews"] .sec-title'),
     reviewsFoot: root.locator('.rev-foot'),
     reportButton: root.locator('.footer .report'),
     sheet: root.locator('.sheet'),
@@ -133,7 +133,7 @@ export function panel(page: Page) {
     calmText: root.locator('.calm p'),
     // [Ember, 1 Dec 2026] The tracker list, its heading and its cookie-banner note.
     trackers: root.locator('.row.tracker'),
-    trackersHeader: root.locator('.trk-h'),
+    trackersHeader: root.locator('details[data-sec="trackers"] .sec-title'),
     trackersFoot: root.locator('.trk-foot'),
     numeral: root.locator('.numeral'),
     band: root.locator('.band'),
@@ -144,7 +144,7 @@ export function panel(page: Page) {
     close: root.locator('.close'),
     // [Ember, 1 Dec 2026] The site and payment check, and the look-it-up links.
     safety: root.locator('.row.safe'),
-    safeHeader: root.locator('.safe-h'),
+    safeHeader: root.locator('details[data-sec="site"] .sec-title'),
     lookups: root.locator('.lookups a'),
   };
 }
@@ -159,10 +159,13 @@ export async function waitForFinal(page: Page): Promise<void> {
 /** [Ember, 6 Dec 2026] Opens the More view; with a section's `data-sec`, opens that one. */
 export async function openMore(page: Page, sec?: string): Promise<void> {
   const root = page.locator('tripwire-root');
-  await root.locator('.more-btn').click();
+  // Already in More (a second section is wanted): the footer's button is not there.
+  if (!(await root.locator('.more-view').isVisible())) await root.locator('.more-btn').click();
   await expect(root.locator('.more-view')).toBeVisible();
   if (sec === undefined) return;
   const section = root.locator(`details[data-sec="${sec}"]`);
-  if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open)))
+  if (!(await section.evaluate((el) => (el as HTMLDetailsElement).open))) {
     await section.locator('summary').click();
+    await page.waitForTimeout(320); // the body opens to its height over 260 ms
+  }
 }

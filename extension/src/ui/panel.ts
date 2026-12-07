@@ -516,6 +516,29 @@ ${REPORT_CSS}
 /* The More view: pushed over the first view, as the report sheet is. */
 .more-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .more-body { flex: 1; min-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 14px; }
+/* [Ember, 6 Dec 2026] The sections under More: a ruled list, each row a title, a count
+   and the brief's line; the chevron turns and the body opens to its own height. */
+.panel { interpolate-size: allow-keywords; }
+.sec + .sec { border-top: 0.5px solid var(--tw-separator); }
+.sec > summary {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; column-gap: 8px; row-gap: 2px;
+  min-height: 44px; padding: 11px 0; box-sizing: border-box; list-style: none; cursor: pointer;
+  border-radius: 8px; -webkit-tap-highlight-color: transparent;
+}
+.sec > summary::-webkit-details-marker { display: none; }
+.sec > summary:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: 2px; }
+.sec-title { font-weight: 600; }
+.sec-count { font-family: var(--tw-mono); font-size: var(--tw-size-meta); color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
+.sec-go { align-self: center; color: var(--tw-label-2); opacity: 0.6; transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1); }
+.sec[open] .sec-go { transform: rotate(90deg); }
+.sec-line { grid-column: 1 / -1; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
+.sec-line:empty { display: none; }
+.sec::details-content { height: 0; overflow: clip; transition: height 260ms cubic-bezier(0.32, 0.72, 0, 1), content-visibility 260ms allow-discrete; }
+.sec[open]::details-content { height: auto; }
+.sec-body { padding-bottom: 12px; }
+.sec-body > .sect:first-child { margin-top: 2px; }
+.sec-body > :is(.group, .card):first-child { margin-top: 0; }
+.more-empty { margin: 28px 8px; text-align: center; color: var(--tw-label-2); }
 /* Segmented control (apple-web-ui, after options.css): a 32px capsule track, 2px
    padding, the thumb concentric inside it (16 - 2 = 14) and gliding on the chrome
    curve. Each tab's target is extended to 44px (rule 8); the 10px above keeps it
@@ -793,6 +816,7 @@ ${REPORT_CSS}
   .report.arrive .g-line { stroke-dasharray: none; }
   .seg .thumb { transition: none; }
   .strip.reading::after { animation: none; display: none; }
+  .sec::details-content, .sec-go { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -833,6 +857,11 @@ const NOTICE = `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria
   <circle cx="16" cy="22" r="1.1" fill="currentColor"/>
 </svg>`;
 
+/** [Ember, 6 Dec 2026] A section under More, "This page": closed until asked for, its
+ *  summary a title, a count and the brief's own line. */
+const sec = (id: string, title: string, body: string): string =>
+  `<details class="sec" data-sec="${id}" hidden><summary><span class="sec-title" id="tw-sec-${id}">${title}</span><span class="sec-count"></span><svg class="sec-go" width="6" height="10" viewBox="0 0 6 10" fill="none" aria-hidden="true"><path d="M1 1l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sec-line"></span></summary><div class="sec-body">${body}</div></details>`;
+
 const PANEL_HTML = `
 <div class="panel enter" data-view="main" role="dialog" aria-label="Tripwire findings" tabindex="-1">
   <button class="pill" type="button" hidden>${MARK}<span class="p-score"></span><span class="p-dot"></span><span class="p-band"></span></button>
@@ -868,32 +897,6 @@ const PANEL_HTML = `
     <div class="calm" hidden></div>
     <button class="text-btn more" type="button" hidden></button>
     <button class="tinted defuse" type="button" aria-pressed="false" hidden>${SHIELD}<span class="d-label"></span></button>
-    <h3 class="sect safe-h" id="tw-safe-h" hidden>Site check</h3>
-    <div class="group safety" role="group" aria-labelledby="tw-safe-h" hidden></div>
-    <div class="lookups" role="group" aria-label="Look this site up elsewhere" hidden><span class="lk-label">Look it up</span></div>
-    <h3 class="sect parts-h" id="tw-parts-h" hidden>Where the score went</h3>
-    <div class="card parts" role="group" aria-labelledby="tw-parts-h" hidden></div>
-    <h3 class="sect jrn-h" id="tw-jrn-h" hidden>Price journey</h3>
-    <div class="card jrn-chart" hidden></div>
-    <div class="group jrn" role="list" aria-labelledby="tw-jrn-h" hidden></div>
-    <h3 class="sect tim-h" id="tw-tim-h" hidden>Countdown check</h3>
-    <div class="group timers" role="group" aria-labelledby="tw-tim-h" hidden></div>
-    <h3 class="sect rej-h" id="tw-rej-h" hidden>After you pressed Reject</h3>
-    <div class="card rej-chart" hidden></div>
-    <div class="group reject" role="list" aria-labelledby="tw-rej-h" hidden></div>
-    <p class="foot rej-foot" hidden></p>
-    <h3 class="sect rev-h" id="tw-rev-h" hidden>Review check</h3>
-    <div class="card rev-chart" hidden></div>
-    <div class="group reviews" role="group" aria-labelledby="tw-rev-h" hidden></div>
-    <p class="foot rev-foot" hidden></p>
-    <h3 class="sect deals-h" id="tw-deals-h" hidden>Deal maths</h3>
-    <div class="group deals" role="group" aria-labelledby="tw-deals-h" hidden></div>
-    <h3 class="sect trk-h" id="tw-trk-h" hidden>Trackers on this page</h3>
-    <div class="card trk-chart" hidden></div>
-    <div class="group trackers" role="list" aria-labelledby="tw-trk-h" hidden></div>
-    <p class="trk-foot" hidden>These loaded before you answered the cookie banner.</p>
-    <h3 class="sect site-h" id="tw-site-h" hidden>This site over time</h3>
-    <div class="card site-chart" role="group" aria-labelledby="tw-site-h" hidden></div>
   </div>
   <div class="sheet">
     <div class="sheet-head">
@@ -920,7 +923,58 @@ const PANEL_HTML = `
       <button role="tab" id="tw-tab-page" aria-controls="tw-pane-page" aria-selected="true" data-tab="page" type="button">This page</button>
       <button role="tab" id="tw-tab-settings" aria-controls="tw-pane-settings" aria-selected="false" data-tab="settings" tabindex="-1" type="button">Settings</button>
     </div>
-    <div class="more-body" id="tw-pane-page" data-tab="page" role="tabpanel" aria-labelledby="tw-tab-page"></div>
+    <div class="more-body" id="tw-pane-page" data-tab="page" role="tabpanel" aria-labelledby="tw-tab-page">
+      ${sec(
+        'site',
+        'Site check',
+        `
+        <div class="group safety" role="group" aria-labelledby="tw-sec-site" hidden></div>
+        <div class="lookups" role="group" aria-label="Look this site up elsewhere" hidden><span class="lk-label">Look it up</span></div>
+      `,
+      )}${sec(
+        'price',
+        'Prices and deals',
+        `
+        <h3 class="sect jrn-h" id="tw-jrn-h" hidden>Price journey</h3>
+        <div class="card jrn-chart" hidden></div>
+        <div class="group jrn" role="list" aria-labelledby="tw-jrn-h" hidden></div>
+        <h3 class="sect deals-h" id="tw-deals-h" hidden>Deal maths</h3>
+        <div class="group deals" role="group" aria-labelledby="tw-deals-h" hidden></div>
+      `,
+      )}${sec(
+        'reviews',
+        'Reviews',
+        `
+        <div class="card rev-chart" hidden></div>
+        <div class="group reviews" role="group" aria-labelledby="tw-sec-reviews" hidden></div>
+        <p class="foot rev-foot" hidden></p>
+      `,
+      )}${sec('delivery', 'Delivery', '')}${sec(
+        'trackers',
+        'Trackers',
+        `
+        <div class="card trk-chart" hidden></div>
+        <div class="group trackers" role="list" aria-labelledby="tw-sec-trackers" hidden></div>
+        <p class="trk-foot" hidden>These loaded before you answered the cookie banner.</p>
+        <h3 class="sect rej-h" id="tw-rej-h" hidden>After you pressed Reject</h3>
+        <div class="card rej-chart" hidden></div>
+        <div class="group reject" role="list" aria-labelledby="tw-rej-h" hidden></div>
+        <p class="foot rej-foot" hidden></p>
+      `,
+      )}${sec(
+        'proof',
+        'Proof',
+        `
+        <h3 class="sect parts-h" id="tw-parts-h" hidden>Where the score went</h3>
+        <div class="card parts" role="group" aria-labelledby="tw-parts-h" hidden></div>
+        <h3 class="sect tim-h" id="tw-tim-h" hidden>Countdown check</h3>
+        <div class="group timers" role="group" aria-labelledby="tw-tim-h" hidden></div>
+        <h3 class="sect site-h" id="tw-site-h" hidden>This site over time</h3>
+        <div class="card site-chart" role="group" aria-labelledby="tw-site-h" hidden></div>
+      `,
+      )}
+      <p class="more-empty" hidden>Nothing more to show for this page.</p>
+    </div>
     <div class="more-body" id="tw-pane-settings" data-tab="settings" role="tabpanel" aria-labelledby="tw-tab-settings" hidden></div>
   </div>
   <div class="footer">
@@ -955,13 +1009,11 @@ interface Refs {
   more: HTMLButtonElement;
   sect: HTMLElement;
   deals: HTMLElement;
-  trkHead: HTMLElement;
   trackers: HTMLElement;
   trkFoot: HTMLElement;
   rejHead: HTMLElement;
   reject: HTMLElement;
   rejFoot: HTMLElement;
-  revHead: HTMLElement;
   reviews: HTMLElement;
   revFoot: HTMLElement;
   score: HTMLElement;
@@ -973,7 +1025,6 @@ interface Refs {
   parts: HTMLElement;
   rejChart: HTMLElement;
   revChart: HTMLElement;
-  safeHead: HTMLElement;
   safety: HTMLElement;
   lookups: HTMLElement;
   trkChart: HTMLElement;
@@ -1236,13 +1287,11 @@ export function mountPanel(
     more: q(shadow, '.more') as HTMLButtonElement,
     sect: q(shadow, '.deals-h'),
     deals: q(shadow, '.deals'),
-    trkHead: q(shadow, '.trk-h'),
     trackers: q(shadow, '.trackers'),
     trkFoot: q(shadow, '.trk-foot'),
     rejHead: q(shadow, '.rej-h'),
     reject: q(shadow, '.reject'),
     rejFoot: q(shadow, '.rej-foot'),
-    revHead: q(shadow, '.rev-h'),
     reviews: q(shadow, '.reviews'),
     revFoot: q(shadow, '.rev-foot'),
     score: q(shadow, '.score'),
@@ -1254,7 +1303,6 @@ export function mountPanel(
     parts: q(shadow, '.parts'),
     rejChart: q(shadow, '.rej-chart'),
     revChart: q(shadow, '.rev-chart'),
-    safeHead: q(shadow, '.safe-h'),
     safety: q(shadow, '.safety'),
     lookups: q(shadow, '.lookups'),
     trkChart: q(shadow, '.trk-chart'),
@@ -1701,6 +1749,7 @@ export function renderScanning(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief(null, false);
+  syncSections(null, []);
   setVerdict('', false);
   setShowAll(false, false);
   setView('main');
@@ -2048,7 +2097,6 @@ function renderTrackers(trackers: Tracker[], beforeConsent: boolean): void {
   trackerKey = key;
   refs.trackers.replaceChildren();
   const none = trackers.length === 0;
-  refs.trkHead.hidden = none;
   refs.trackers.hidden = none;
   refs.trkFoot.hidden = none || !beforeConsent;
   for (const t of trackers) {
@@ -2200,7 +2248,6 @@ function renderSafety(notes: SafetyView[], lookups: LookupLink[]): void {
   safetyKey = key;
   const r = refs;
   r.safety.replaceChildren();
-  r.safeHead.hidden = notes.length === 0 && lookups.length === 0;
   r.safety.hidden = notes.length === 0;
   for (const n of notes) {
     const row = document.createElement(n.count > 0 ? 'button' : 'div');
@@ -2245,8 +2292,8 @@ function renderSafety(notes: SafetyView[], lookups: LookupLink[]): void {
 
 /** [Ember, 1 Dec 2026] Brings the site check into view (from the card-box reminder). */
 export function revealSafety(): void {
-  if (!refs || refs.safeHead.hidden) return;
-  refs.safeHead.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  if (!refs || q(refs.moreView, 'details[data-sec="site"]').hidden) return;
+  openMore('site');
 }
 
 /** [Ember, 1 Dec 2026] The Defuse button: how many tricks it would cover, or that it has. */
@@ -2345,7 +2392,6 @@ function renderReviews(notes: ReviewView[], source: string | null): void {
   const r = refs;
   r.reviews.replaceChildren();
   const none = notes.length === 0 && source === null;
-  r.revHead.hidden = none;
   r.reviews.hidden = notes.length === 0;
   r.revFoot.hidden = none;
   for (const n of notes) {
@@ -2401,6 +2447,51 @@ function selectTab(tab: MoreTab, focus: boolean): void {
   }
   for (const body of refs.moreView.querySelectorAll<HTMLElement>('.more-body'))
     body.hidden = body.dataset.tab !== tab;
+}
+
+/** The brief row each section answers to: its line is the section's line. */
+const SEC_ROW: Record<string, BriefRow['key']> = {
+  site: 'site',
+  price: 'price',
+  reviews: 'reviews',
+  delivery: 'delivery',
+  trackers: 'trackers',
+  proof: 'pressure',
+};
+const secsSet = new Set<string>();
+
+/** [Ember, 6 Dec 2026] The sections under More follow the result: one with nothing in
+ *  it is put away; its count and line come from what the brief used; and one whose
+ *  answer is a warning starts open, once per scan, so the buyer's own opening and
+ *  closing stand. `null`: no result (scanning, blocked, failed), everything closed. */
+function syncSections(view: PanelView | null, brief: BriefRow[]): void {
+  if (!refs) return;
+  if (!view) secsSet.clear();
+  const counts: Record<string, number> = {
+    site: view?.safety?.length ?? 0,
+    price: view?.deals?.length ?? 0,
+    reviews: view?.reviews?.length ?? 0,
+    trackers: view?.trackers?.length ?? 0,
+  };
+  let any = false;
+  for (const el of refs.moreView.querySelectorAll<HTMLDetailsElement>('details.sec')) {
+    const id = el.dataset.sec ?? '';
+    el.hidden = [...q(el, '.sec-body').children].every((c) => (c as HTMLElement).hidden);
+    if (!view) el.open = false;
+    if (el.hidden || !view) continue;
+    any = true;
+    const row = brief.find((b) => b.key === SEC_ROW[id]);
+    const n = counts[id] ?? 0;
+    q(el, '.sec-count').textContent = n > 0 ? String(n) : '';
+    q(el, '.sec-line').textContent =
+      id === 'proof'
+        ? `How the score of ${String(view.trustScore)} was reached`
+        : (row?.line ?? '');
+    if (view.waiting || secsSet.has(id)) continue;
+    secsSet.add(id);
+    if (row?.state === 'warning') el.open = true;
+  }
+  q(refs.moreView, '.more-empty').hidden = any;
 }
 
 /** Opens More on "This page"; with a section's `data-sec`, opens and shows that one. */
@@ -2503,6 +2594,7 @@ export function renderBlocked(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief([], false);
+  syncSections(null, []);
   setVerdict(null, false);
   setShowAll(false, false);
   refs.reportBtn.hidden = true;
@@ -2777,6 +2869,7 @@ export function renderResults(view: PanelView): void {
   renderCharts(view);
   const brief = view.brief ?? [];
   renderBrief(brief, animate);
+  syncSections(view, brief);
   // The sentence waits for the final result: it never advises on half a scan.
   setVerdict(view.waiting ? '' : (view.verdict ?? ''), !reducedMotion());
   syncAll();
@@ -2893,6 +2986,7 @@ export function renderError(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief([], false);
+  syncSections(null, []);
   setVerdict(null, false);
   setShowAll(false, false);
   refs.reportBtn.hidden = true;

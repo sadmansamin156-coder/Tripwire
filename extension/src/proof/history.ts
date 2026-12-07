@@ -9,9 +9,6 @@
 // one page into many. Nothing here ever leaves the device; Settings can switch it off
 // and forget it.
 import type { Candidate } from '../types.js';
-import { PRICE_PREFIX } from './priceHistory.js';
-import { AGE_PREFIX } from '../detect/siteCheck.js';
-import { SITE_PREFIX } from '../siteHistory.js';
 
 const PREFIX = 'tripwire_history_';
 const MAX_SIGHTINGS = 20;
@@ -189,16 +186,15 @@ export async function applyHistoryCheck(
 
 /** Settings: forget everything Tripwire remembers about pages. */
 export async function forgetHistory(): Promise<number> {
-  const all = await chrome.storage.local.get(null);
-  // [Ember, 1 Dec 2026] Site trust history (siteHistory.ts) is forgotten with it.
-  // [Ember, 1 Dec 2026] So are price readings and looked-up domain ages.
-  const keys = Object.keys(all).filter(
-    (k) =>
-      k.startsWith(PREFIX) ||
-      k.startsWith(SITE_PREFIX) ||
-      k.startsWith(PRICE_PREFIX) ||
-      k.startsWith(AGE_PREFIX),
-  );
-  if (keys.length > 0) await chrome.storage.local.remove(keys);
-  return keys.length;
+  // [Ember, 6 Dec 2026] Everything Tripwire keeps is under `tripwire_`, in both stores:
+  // page claims, site scores, prices and public records here; this browsing session's
+  // timers, prices along the way and stock claims in the session store, with the list
+  // of sites the light has already swept. Settings have other names and are left.
+  const kept = (all: Record<string, unknown>): string[] =>
+    Object.keys(all).filter((k) => k.startsWith('tripwire_') || k === 'beamHosts');
+  const local = kept(await chrome.storage.local.get(null));
+  const session = kept(await chrome.storage.session.get(null));
+  if (local.length > 0) await chrome.storage.local.remove(local);
+  if (session.length > 0) await chrome.storage.session.remove(session);
+  return local.length + session.length;
 }

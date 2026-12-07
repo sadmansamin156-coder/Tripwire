@@ -138,6 +138,8 @@ interface Scan {
   /** [Ember, 6 Dec 2026] Past buyers' reviews as Granite sorted them (null until it
    *  answers, or when the page shows fewer than five reviews). */
   buyers: Buyers | null;
+  /** [Ember, 6 Dec 2026] Which Granite answered the scan, when the proxy said. */
+  backend?: 'ollama' | 'watsonx' | 'mock' | undefined;
   /** [Ember, 6 Dec 2026] What the page states on delivery and returns (shops only). */
   delivery: DeliveryFacts | null;
 }
@@ -509,7 +511,7 @@ async function run(force: boolean): Promise<void> {
 
     // 3–4. Granite, through the background worker, then the final merge. Proven
     // findings go too: Granite writes their explanations.
-    const { results, offline } = waiting
+    const { results, offline, backend } = waiting
       ? await classify(candidates)
       : { results: [], offline: false };
     if (!live()) return;
@@ -540,6 +542,7 @@ async function run(force: boolean): Promise<void> {
       delivery: found.delivery,
       verdict: null,
       buyers: null,
+      backend,
     };
     resultCache.set(url, current);
     render(true);
@@ -620,6 +623,7 @@ function render(animate: boolean): void {
     trustScore: current.result.trustScore,
     trustBand: current.result.trustBand,
     offline: current.result.offline,
+    backend: current.backend,
     pending,
     waiting,
     hiddenLow: all.length - shown.length,

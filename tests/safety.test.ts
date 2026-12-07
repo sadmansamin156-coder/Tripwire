@@ -715,23 +715,36 @@ describe('report and forgetting', () => {
     expect(reportFacts(input()).join(' ')).not.toContain('Nike');
   });
 
-  it('forgets price readings and domain ages with the rest', async () => {
-    const removed: string[] = [];
-    vi.stubGlobal('chrome', {
-      storage: {
-        local: {
-          get: async () => ({
-            [`${PRICE_PREFIX}shop.example`]: {},
-            [`${AGE_PREFIX}shop.example`]: {},
-            domainAge: true,
-          }),
-          remove: async (keys: string[]) => {
-            removed.push(...keys);
-          },
-        },
+  // [Ember, 6 Dec 2026] Forget leaves no `tripwire_` key in either store, and no settings lost.
+  it('forgets everything it keeps, in both stores, and leaves the settings', async () => {
+    const stores = {
+      local: {
+        [`${PRICE_PREFIX}shop.example`]: {},
+        [`${AGE_PREFIX}shop.example`]: {},
+        tripwire_history_x: {},
+        tripwire_site_x: {},
+        domainAge: true,
+        proxyUrl: 'http://127.0.0.1:3001/classify',
+      } as Record<string, unknown>,
+      session: {
+        'tripwire_timers_https://shop.example/': {},
+        'tripwire_prices_https://shop.example': {},
+        'tripwire_scarcity_https://shop.example/': {},
+        'tripwire_journey_https://shop.example': {},
+        beamHosts: ['shop.example'],
+      } as Record<string, unknown>,
+    };
+    const area = (data: Record<string, unknown>) => ({
+      get: async () => ({ ...data }),
+      remove: async (keys: string[]) => {
+        for (const k of keys) delete data[k];
       },
     });
-    expect(await forgetHistory()).toBe(2);
-    expect(removed.sort()).toEqual([`${AGE_PREFIX}shop.example`, `${PRICE_PREFIX}shop.example`]);
+    vi.stubGlobal('chrome', {
+      storage: { local: area(stores.local), session: area(stores.session) },
+    });
+    expect(await forgetHistory()).toBe(9);
+    expect(Object.keys(stores.local).sort()).toEqual(['domainAge', 'proxyUrl']);
+    expect(stores.session).toEqual({});
   });
 });

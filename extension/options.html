@@ -455,25 +455,9 @@
 
       <h2 id="privacy-h">Privacy</h2>
       <section class="group prose" aria-labelledby="privacy-h">
-        <div class="cell block">
-          <h3>Sent to Granite</h3>
-          <p>
-            Short snippets of suspect text (at most 280 characters each), the nearby heading, and
-            the facts Tripwire measured, such as a contrast ratio.
-          </p>
-        </div>
-        <div class="cell block">
-          <h3>Never sent</h3>
-          <p>What you type into forms, page addresses, cookies, or the full page.</p>
-        </div>
-        <div class="cell block">
-          <h3>Only if you turn it on</h3>
-          <p>
-            Site age sends the site's name alone (such as example.shop) to the public domain
-            registry. The links under Site check open a search in a new tab only when you click one.
-          </p>
-        </div>
-        <div class="cell block">
+        <!-- [Ember, 6 Dec 2026] Filled by options.ts from privacyText.ts, the one source
+             the panel also reads; its four parts go in above this one. -->
+        <div class="cell block" id="privacy-when">
           <h3>When it runs</h3>
           <p>
             When you click the Tripwire button. If you turn on Scan pages as they open, also as each

@@ -1996,11 +1996,17 @@ test.describe('settings in the panel', () => {
     await page.goto(`${SHOP}/product.html`);
     await clickToolbar(worker);
     await waitForFinal(page);
+    // [Ember, 6 Dec 2026] Both stores: what lasts, and what is kept for this session.
     const kept = (): Promise<string[]> =>
       worker.evaluate(async () =>
-        Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith('tripwire_')),
+        [
+          ...Object.keys(await chrome.storage.local.get(null)),
+          ...Object.keys(await chrome.storage.session.get(null)),
+        ].filter((k) => k.startsWith('tripwire_') || k === 'beamHosts'),
       );
-    expect((await kept()).length).toBeGreaterThan(0);
+    const before = await kept();
+    expect(before.some((k) => k.startsWith('tripwire_site_'))).toBe(true);
+    expect(before.some((k) => k.startsWith('tripwire_timers_'))).toBe(true);
     const root = await openSettings(page);
     const forget = root.locator('.set-forget');
     await expect(forget).toHaveText('Forget 1 site');
@@ -2025,8 +2031,28 @@ test.describe('settings in the panel', () => {
     // The probe stops a pixel inside each edge: 42 measured is a 44 pt target.
     expect(await hitBox(page, 'tripwire-root', '.more-body .switch')).toBeGreaterThanOrEqual(42);
     expect(await hitBox(page, 'tripwire-root', '.set-all')).toBeGreaterThanOrEqual(42);
-    await expect(root.locator('.set-data p')).toHaveCount(3);
     await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
+  });
+
+  // [Ember, 6 Dec 2026] One source for the privacy wording: the panel and the settings
+  // page say the same four things, word for word.
+  test('Your data in the panel and Privacy on the settings page read the same', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const root = await openSettings(page);
+    const titles = ['Sent to Granite', 'Kept on this device', 'Never sent', 'Only when you ask'];
+    await expect(root.locator('.set-data-h')).toHaveText(titles);
+    const inPanel = await root.locator('.set-data p').allTextContents();
+    expect(inPanel).toHaveLength(4);
+    const id = new URL(worker.url()).host;
+    await page.goto(`chrome-extension://${id}/options.html`);
+    const cells = page.locator('section[aria-labelledby="privacy-h"] .cell');
+    await expect(cells.locator('h3')).toHaveText([...titles, 'When it runs']);
+    expect((await cells.locator('p').allTextContents()).slice(0, 4)).toEqual(inPanel);
   });
 });
 

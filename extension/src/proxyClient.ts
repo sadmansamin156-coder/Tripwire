@@ -36,11 +36,14 @@ const ProxyResponseSchema = z.object({
       explanation: z.string().max(400),
     }),
   ),
+  /** [Ember, 6 Dec 2026] Which Granite answered. An older proxy does not say. */
+  backend: z.enum(['ollama', 'watsonx', 'mock']).optional(),
 });
 
 export interface ClassifyReply {
   results: ModelResult[];
   offline: boolean;
+  backend?: 'ollama' | 'watsonx' | 'mock' | undefined;
 }
 
 async function proxyUrl(): Promise<string> {
@@ -81,7 +84,7 @@ export async function callProxy(
       if (!parsed.success) continue;
       // Only accept answers about candidates we actually sent.
       const results = parsed.data.results.filter((r) => ids.has(r.id));
-      return { results, offline: false };
+      return { results, offline: false, backend: parsed.data.backend };
     } catch {
       // A timeout is not worth repeating: the second try would take as long.
       if (controller.signal.aborted) break;

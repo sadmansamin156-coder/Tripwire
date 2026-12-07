@@ -244,7 +244,8 @@ const server = http.createServer((req, res) => {
         console.log(
           `[Tripwire proxy] ${String(candidates.length)} candidates, ${String(Date.now() - started)} ms`,
         );
-        sendJson(res, 200, validated, cors);
+        // [Ember, 6 Dec 2026] The panel says where Granite ran: here, or on watsonx.ai.
+        sendJson(res, 200, { ...validated, backend: BACKEND }, cors);
       } catch {
         console.log(
           `[Tripwire proxy] Granite unavailable after ${String(Date.now() - started)} ms`,

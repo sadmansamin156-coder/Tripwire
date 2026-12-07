@@ -88,6 +88,8 @@ export interface PanelView {
   trustScore: number;
   trustBand: TrustBand;
   offline: boolean;
+  /** [Ember, 6 Dec 2026] Which Granite answered: the footer says where it ran. */
+  backend?: 'ollama' | 'watsonx' | 'mock' | undefined;
   /** Suspects Granite is still judging; 0 once the scan is final. */
   pending: number;
   /** Granite's answer is still awaited (it also writes the proven findings' lines). */
@@ -585,7 +587,8 @@ ${REPORT_CSS}
 .set-forget { width: 100%; margin: 8px 0; }
 .set-forget:disabled { opacity: 0.5; cursor: default; }
 .set-data p { margin: 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); line-height: 1.4; }
-.set-data p + p { margin-top: 8px; }
+.set-data-h { margin: 0 0 2px; font-size: var(--tw-size-meta); font-weight: 600; color: var(--tw-label); }
+.set-data p + .set-data-h { margin-top: 10px; }
 .group.set + .group.set, .set-data + .group.set { margin-top: 12px; }
 .set-all { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; border-radius: inherit; }
 .set-all svg { color: var(--tw-label-2); }
@@ -3118,7 +3121,11 @@ export function renderResults(view: PanelView): void {
       ? 'IBM Granite is reviewing'
       : view.offline
         ? 'Offline check: AI explanations unavailable'
-        : 'Checked by IBM Granite',
+        : view.backend === 'ollama'
+          ? 'Checked by IBM Granite on this computer'
+          : view.backend === 'watsonx'
+            ? 'Checked by IBM Granite on watsonx.ai'
+            : 'Checked by IBM Granite',
     animate,
   );
 

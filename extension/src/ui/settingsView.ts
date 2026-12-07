@@ -13,13 +13,7 @@ import {
 } from '../settings.js';
 import { forgetHistory } from '../proof/history.js';
 import type { ExtensionMessage } from '../types.js';
-
-/** What happens to the buyer's data, in three short paragraphs. */
-export const YOUR_DATA = [
-  'What is sent: short snippets of the page Tripwire suspects, and the summary lines, go to IBM Granite through the proxy on this computer. When you click the Tripwire button, the site’s name alone (such as example.shop) goes to the public domain registry and the Internet Archive.',
-  'What is kept: countdowns and stock claims per page, prices per shop, each site’s score per visit and its public records for a week. That is in effect a record of sites you checked. It stays in this browser, and Forget clears it.',
-  'Nothing reaches Tripwire’s makers: there is no account, no analytics and no server of ours.',
-];
+import { PRIVACY, PRIVACY_PARTS } from '../privacyText.js';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -118,7 +112,8 @@ export async function renderSettings(root: HTMLElement, onChange: () => void): P
   );
 
   const data = el('div', 'card set-data');
-  data.append(...YOUR_DATA.map((text) => el('p', '', text)));
+  for (const part of PRIVACY_PARTS)
+    data.append(el('h4', 'set-data-h', part.title), el('p', '', PRIVACY[part.key]));
   root.append(heading('Your data'), data);
 
   const all = el('button', 'set-row set-all', 'All settings');

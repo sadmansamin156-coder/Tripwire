@@ -7,6 +7,7 @@ import { forgetHistory } from './proof/history.js';
 import { SITE_PREFIX, siteOf, type Visit } from './siteHistory.js';
 // [Ember, 6 Dec 2026] The checks are read and written through the module the panel uses.
 import { readChecksOff, setCheck } from './settings.js';
+import { PRIVACY, PRIVACY_PARTS } from './privacyText.js';
 
 const form = document.getElementById('proxy-form') as HTMLFormElement;
 const input = document.getElementById('proxy') as HTMLInputElement;
@@ -99,6 +100,19 @@ form.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   input.focus();
 });
+
+// [Ember, 6 Dec 2026] Privacy: the same four parts the panel shows under "Your data".
+const when = document.getElementById('privacy-when') as HTMLDivElement;
+for (const part of PRIVACY_PARTS) {
+  const cell = document.createElement('div');
+  cell.className = 'cell block';
+  const title = document.createElement('h3');
+  title.textContent = part.title;
+  const text = document.createElement('p');
+  text.textContent = PRIVACY[part.key];
+  cell.append(title, text);
+  when.before(cell);
+}
 
 // [Ember, 1 Dec 2026] Forget what Tripwire remembers about pages (proof over days).
 const forget = document.getElementById('forget') as HTMLButtonElement;

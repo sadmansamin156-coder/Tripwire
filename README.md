@@ -99,10 +99,14 @@ The panel lives in a closed Shadow DOM, so no site's styles can reach it. It fol
 
 ## Privacy
 
-- **Sent to Granite:** short snippets of suspect text (at most 280 characters each), nearby heading text, and the facts Tripwire measured, such as a contrast ratio.
-- **Never sent:** what you type into forms, page addresses, cookies, or the full page. Sensitive fields are skipped before anything leaves the page. The tracker list, the review check and the claims remembered across visits stay on your device.
+Tripwire collects nothing: no account, no analytics, no server of ours. The extension talks to one address, the proxy on your own computer.
+
+- **Sent to Granite:** at most 25 short snippets of suspect text (280 characters each), the heading nearby, the facts Tripwire measured, the summary lines, and up to 40 reviews from the page you are on, so Granite can sort how past deliveries went. Emails, phone numbers and any run of seven or more digits are removed first, and a line that greets you by name is not sent. With local Granite none of this leaves your machine, and the panel's footer says where Granite ran.
+- **Kept on this device:** countdowns and stock claims per page, prices per shop, each site's score per visit, and its public records for a week. That is in effect a record of the sites you checked. It never leaves the browser, and **Forget** clears all of it, including what is kept for the browsing session.
+- **Never sent:** what you type into forms, page addresses, cookies, or the full page. Sensitive fields are skipped before anything leaves the page. The tracker list and the review arithmetic are worked out on your device.
+- **Only when you ask:** when you click the Tripwire button, the site's name alone (such as `example.shop`, never the page) goes through your proxy to the public domain registry and the Internet Archive, to learn when the address was registered and when the site was first seen. Automatic scans do this only if you turn on "Check public records on automatic scans". A "Look it up" link opens that site only when you click it.
 - **The report:** only the measured facts go to Granite for the summary. The report itself, with its screenshot, is built on your device and sent by you, if you choose.
-- **When you click the Tripwire button:** the site's name alone (such as `example.shop`, never the page) goes through your proxy to the public domain registry and the Internet Archive, to learn when the address was registered and when the site was first seen. Automatic scans do this only if you turn on "Check public records on automatic scans".
+- **The proxy's log:** counts and timings only, never text.
 - **When it runs:** when you click. If you turn on "Scan pages as they open", also as each page loads, except sign-in pages.
 - No key lives in the extension. A watsonx.ai key, if used, stays in the proxy's `proxy/.env`, which git ignores.
 

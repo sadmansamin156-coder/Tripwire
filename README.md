@@ -36,7 +36,7 @@ Click the Tripwire button on any page. A small panel slides in at once, the page
 
 **Settings.** Every check can be switched off on its own, so a shopper who only cares about prices can keep just those.
 
-Proofs are deterministic and run on your device. Granite judges what proofs cannot settle and writes the explanation the shopper reads. If Granite is unreachable, proven findings still show, marked "Offline check".
+Proofs are deterministic and run on your device. Granite judges what proofs cannot settle and writes the explanation the shopper reads. If Granite is unreachable, everything measured still shows, the verdict is the one written on the device, and the footer reads "Granite is not running".
 
 Tripwire only reports what it can stand behind:
 - Only elements on screen now are checked. Closed dialogs, hidden drawers and parked widgets are skipped.
@@ -46,34 +46,48 @@ Tripwire only reports what it can stand behind:
 
 ## Install and run
 
-You need Node 22, Chrome and [Ollama](https://ollama.com) (for local Granite).
-
-```bash
-npm install
-npm run build
-```
-
-Load the extension: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and select `extension/dist/`.
-
-Start Granite and the proxy:
+You need Node 22 and Chrome. For Granite's own judgement, also [Ollama](https://ollama.com) with the model pulled once:
 
 ```bash
 ollama pull granite4:micro
 ```
 
-```bash
-npm run proxy
-```
-
-The proxy picks its Granite backend from `proxy/.env` (copy `proxy/.env.example`): local Granite through Ollama by default, IBM watsonx.ai when a `WATSONX_API_KEY` is set, or `GRANITE_BACKEND=mock` for fixed answers without a model.
-
-Open the Demo Shop, a fixture store with every pattern built in:
+Then two commands, from the repository's folder:
 
 ```bash
-node tests/e2e/serve.mjs
+npm install
 ```
 
-Then visit `http://localhost:4173/product.html` and click the Tripwire button. Walk on to the cart and checkout to see the cross-page hidden-fee proof.
+```bash
+npm run demo
+```
+
+`npm run demo` builds the extension and the proxy, looks for Granite, starts the proxy and the Demo Shop (a fixture store with every pattern built in), and prints what to open. If Ollama or the model is missing it says which, gives the command that fixes it, and carries on with fixed answers; the panel's footer then reads "Granite is not running", and everything Tripwire measures on the device still shows.
+
+Load the extension once: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and select the `extension/dist` folder the command printed. Then visit `http://localhost:4173/product.html` and click the Tripwire button. Walk on to the cart and checkout to see the hidden-fee proof across pages.
+
+To use IBM watsonx.ai in place of local Granite, copy `proxy/.env.example` to `proxy/.env` and set `WATSONX_API_KEY`; `npm run demo` reads that file. The key stays in the proxy and never reaches the extension.
+
+### What you see
+
+![The first view: the score, the trace, the verdict and one row for each question](docs/screens/dark-product.png)
+
+The first view answers in one glance. The dial is the Trust Score. The trace under it has one channel for each row below, flat where nothing was found and raised where something was. The sentence is the verdict. Then one row for each question:
+
+| Row | What it answers |
+|---|---|
+| Site | Is this address what it claims to be? The address, the page, and the public records: when the domain was registered and when the site was first seen |
+| Trackers | Who is watching: advertising, analytics and session-recording services the page has loaded, and what loads after you press Reject |
+| Pressure | Countdowns, stock claims, guilt-trip wording, pre-ticked boxes, hard-to-cancel choices; how many, and how many are proven |
+| Price | Fees added at checkout, prices that are not what you pay, offers worked out to their real cost |
+| Reviews | What can be measured about the reviews shown: rating arithmetic, copies, same-day bursts, sorting |
+| Delivery | What the page states on delivery, shipping cost and returns, beside how past buyers say their deliveries went |
+
+A row appears only when the page gives it something to answer; Site, Trackers and Pressure always answer. Pressing a row opens its detail.
+
+![The More view: each row's detail in a section, with Settings beside it](docs/screens/dark-more.png)
+
+**More** holds the detail behind each row, one section each, and **Settings**: every check can be switched off, what Tripwire remembers can be forgotten, and "Your data" says what is sent and what is kept.
 
 ## How it works
 

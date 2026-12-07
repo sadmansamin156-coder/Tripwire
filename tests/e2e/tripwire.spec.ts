@@ -135,7 +135,8 @@ test.describe('scan results on the Demo Shop', () => {
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-tripwire')));
     expect(numbers.sort()).toEqual(['1', '2', '3']);
     expect(await badgeText(worker)).toBe('3');
-    await expect(p.credit).toHaveText('Checked by IBM Granite');
+    // The suite's proxy gives fixed answers in Granite's place, and the panel says so.
+    await expect(p.credit).toHaveText('Granite is not running');
     // [Ember, 6 Dec 2026] The brief answers above the findings; then where the 27 lost
     // points went.
     // [Ember, 6 Dec 2026] A shop's page that states its delivery terms answers on Delivery too.
@@ -214,7 +215,8 @@ test.describe('scan results on the Demo Shop', () => {
     const p = panel(page);
     await expect(p.rows).toHaveCount(4);
     // Granite judged them: a price catch must not knock the scan offline.
-    await expect(p.credit).toHaveText('Checked by IBM Granite');
+    // The suite's proxy gives fixed answers in Granite's place, and the panel says so.
+    await expect(p.credit).toHaveText('Granite is not running');
     for (const row of await p.rows.all()) await expect(row).toContainText('Price catch');
     await expect(p.rows.first()).toHaveAttribute(
       'title',
@@ -468,7 +470,13 @@ test.describe('scan results on the Demo Shop', () => {
     await clickToolbar(worker);
     await waitForFinal(page);
     const p = panel(page);
-    await expect(p.credit).toHaveText('Offline check: AI explanations unavailable');
+    await expect(p.credit).toHaveText('Granite is not running');
+    await expect(p.credit).toHaveAttribute(
+      'title',
+      /^Checked on this device\. Granite is not running/,
+    );
+    // The verdict is the one written here, from the brief.
+    await expect(p.verdictLine).not.toBeEmpty();
     await expect(p.rows).toHaveCount(2);
     await expect(p.rows.first()).toContainText('Pre-ticked box');
     await worker.evaluate(() => chrome.storage.local.remove('proxyUrl'));
@@ -1113,6 +1121,13 @@ for (const scheme of ['light', 'dark'] as const) {
           await page.waitForTimeout(900); // let the panel finish arriving
         } else await waitForFinal(page);
         await page.screenshot({ path: `${SCREENS}/${scheme}-${name}.png` });
+        // [Ember, 6 Dec 2026] The More view, for the README: a press on the Delivery row
+        // opens its section and brings it into view.
+        if (name === 'reviews') {
+          await panel(page).briefRow('delivery').click();
+          await page.waitForTimeout(600);
+          await page.screenshot({ path: `${SCREENS}/${scheme}-more.png` });
+        }
       });
     }
 
@@ -2144,9 +2159,9 @@ test.describe('settings in the panel', () => {
     await waitForFinal(page);
     const root = await openSettings(page);
     const titles = ['Sent to Granite', 'Kept on this device', 'Never sent', 'Only when you ask'];
-    await expect(root.locator('.set-data-h')).toHaveText(titles);
-    const inPanel = await root.locator('.set-data p').allTextContents();
-    expect(inPanel).toHaveLength(4);
+    // The panel adds one part the page does not need: how to bring Granite back.
+    await expect(root.locator('.set-data-h')).toHaveText([...titles, 'If Granite is not running']);
+    const inPanel = (await root.locator('.set-data p').allTextContents()).slice(0, 4);
     const id = new URL(worker.url()).host;
     await page.goto(`chrome-extension://${id}/options.html`);
     const cells = page.locator('section[aria-labelledby="privacy-h"] .cell');
@@ -2191,6 +2206,27 @@ test.describe('buyers and delivery', () => {
     await expect(p.reviews).toHaveCount(6);
     await expect(p.rows).toHaveCount(0);
     await expect(p.numeral).toHaveText('100');
+  });
+
+  // [Ember, 6 Dec 2026] The section asked for is the one in view, not one below the fold.
+  test('a press on the Delivery row opens More with Delivery in view', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/reviews.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await p.briefRow('delivery').click();
+    const pane = p.root.locator('.more-body:not([hidden])');
+    const sec = p.root.locator('details[data-sec="delivery"]');
+    await expect(sec).toHaveAttribute('open', '');
+    const [paneBox, headBox, rowBox] = await Promise.all([
+      pane.boundingBox(),
+      sec.locator('summary').boundingBox(),
+      sec.locator('.row.buyer').first().boundingBox(),
+    ]);
+    if (!paneBox || !headBox || !rowBox) throw new Error('no boxes');
+    // The heading sits at the top of the pane, and its first row is inside it.
+    expect(headBox.y - paneBox.y).toBeLessThan(8);
+    expect(rowBox.y + rowBox.height).toBeLessThan(paneBox.y + paneBox.height);
   });
 
   test('a press on "Never arrived" goes to that review; "Late" visits each in turn', async ({

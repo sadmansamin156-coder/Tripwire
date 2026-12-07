@@ -552,6 +552,7 @@ ${REPORT_CSS}
 .sec-line:empty { display: none; }
 .sec::details-content { height: 0; overflow: clip; transition: height var(--tw-dur) var(--tw-ease-out), content-visibility var(--tw-dur) allow-discrete; }
 .sec[open]::details-content { height: auto; }
+.sec.now::details-content { transition: none; }
 .sec-body { padding-bottom: var(--tw-s6); }
 .sec-body > .sect:first-child { margin-top: var(--tw-s1); }
 .sec-body > :is(.group, .card):first-child { margin-top: 0; }
@@ -2702,8 +2703,13 @@ export function openMore(section?: string): void {
     `details[data-sec="${CSS.escape(section)}"]`,
   );
   if (!sec) return;
+  // [Ember, 6 Dec 2026] Opened whole, not grown: while a section is still growing the
+  // pane cannot scroll far enough, and the section asked for was left below the fold.
+  // The view itself is arriving, so there is no jump to see.
+  sec.classList.add('now');
   sec.open = true;
   sec.scrollIntoView({ block: 'start' });
+  requestAnimationFrame(() => sec.classList.remove('now'));
 }
 
 /** Back to the first view; focus returns to the control that opened More. */
@@ -3138,8 +3144,12 @@ export function renderResults(view: PanelView): void {
     r.credit,
     view.waiting
       ? 'IBM Granite is reviewing'
-      : view.offline
-        ? 'Offline check: AI explanations unavailable'
+      : // [Ember, 6 Dec 2026] The proxy or Granite could not be reached, or the proxy is
+        // giving fixed answers in Granite's place: said plainly, never "Checked by Granite".
+        // The plan's "Checked on this device. Granite is not running." took three lines and
+        // made the footer taller; the first half is the tooltip.
+        view.offline || view.backend === 'mock'
+        ? 'Granite is not running'
         : // [Ember, 6 Dec 2026] Shorter than the plan's wording: "Checked by IBM Granite on
           // this computer" ran to three lines and made the footer 10 px taller.
           view.backend === 'ollama'
@@ -3149,6 +3159,10 @@ export function renderResults(view: PanelView): void {
             : 'Checked by IBM Granite',
     animate,
   );
+  r.credit.title =
+    view.offline || view.backend === 'mock'
+      ? 'Checked on this device. Granite is not running, so the explanations are the ones written here.'
+      : '';
 
   if (!view.waiting) {
     // [Ember, 1 Dec 2026] Said once per result: a later redraw (after Reject, say)

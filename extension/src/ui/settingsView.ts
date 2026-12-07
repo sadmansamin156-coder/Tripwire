@@ -112,6 +112,15 @@ export async function renderSettings(root: HTMLElement, onChange: () => void): P
   const data = el('div', 'card set-data');
   for (const part of PRIVACY_PARTS)
     data.append(el('h4', 'set-data-h', part.title), el('p', '', PRIVACY[part.key]));
+  // [Ember, 6 Dec 2026] How to bring Granite back, for a buyer whose footer says it is away.
+  data.append(
+    el('h4', 'set-data-h', 'If Granite is not running'),
+    el(
+      'p',
+      '',
+      'Tripwire still checks the page on this device. To bring Granite back, start Ollama and the proxy (npm run demo does both). The proxy’s address is under All settings.',
+    ),
+  );
   root.append(heading('Your data'), data);
 
   const all = el('button', 'set-row set-all', 'All settings');

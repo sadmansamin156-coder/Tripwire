@@ -311,7 +311,7 @@ ${REPORT_CSS}
    the one thing the buyer came for, so it is set a size above the rows; two lines are
    kept for it from the start, so nothing below moves when it arrives. */
 .verdict-line {
-  margin: 0; padding: 0 16px 14px; min-height: calc(2 * 1.35em + 14px);
+  flex: none; margin: 0; padding: 0 16px 14px; min-height: calc(2 * 1.35em + 14px);
   font-size: var(--tw-size-title); font-weight: 500; line-height: 1.35; letter-spacing: -0.01em;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
@@ -364,15 +364,42 @@ ${REPORT_CSS}
 .row.over { display: none; }
 .all { display: block; margin: 10px auto 0; font-size: 12px; }
 
-/* [Ember, 6 Dec 2026] The brief is the tripwire itself (Sir: "special, not common").
-   One wire is strung down the answers, as in the mark. Past a clear answer it runs
-   straight through an eyelet; at a note it bows; where something was tripped it kinks,
-   in red, exactly as the wire in the mark does. State is therefore a shape first and a
-   colour second. The label is the question and the line the answer: a clear answer
-   sits back in the secondary colour, a note or a warning comes forward. */
-.brief { --wire: rgba(235, 235, 245, 0.26); margin: 0 -8px 10px; }
+/* [Ember, 6 Dec 2026] The instrument (Sir: "the whole panel", direction "Instrument").
+   One trace runs across the face, a channel for each answer: flat where the answer is
+   clear, a swell at a note, a burst where the site tripped something. Colour is kept
+   for signal alone: the housing, the type and the controls are bone on graphite, so
+   green, amber and red are only ever a reading. */
+.strip { flex: none; position: relative; margin: 0 16px 14px; }
+.strip::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 44px; pointer-events: none;
+  background: radial-gradient(circle, rgba(235, 235, 245, 0.2) 0.6px, transparent 0.9px) 0 1px / 12px 10px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+.trace { position: relative; display: block; width: 100%; height: 44px; overflow: visible; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.trace path { vector-effect: non-scaling-stroke; stroke: rgba(235, 235, 245, 0.36); }
+.trace .t-clear { stroke: var(--tw-green); opacity: 0.75; }
+.trace .t-note { stroke: var(--tw-label); }
+.trace .t-warning { stroke: var(--tw-red); stroke-width: 1.75; filter: drop-shadow(0 0 4px var(--tw-red)); }
+.trace .t-idle { stroke: rgba(235, 235, 245, 0.2); }
+.strip-labels { display: flex; margin-top: 5px; }
+.strip-labels span { flex: 1; min-width: 0; text-align: center; font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); }
+.strip-labels [data-state='note'] { color: var(--tw-label); }
+.strip-labels [data-state='warning'] { color: var(--tw-red); }
+/* While the page is read, a pulse runs the line. */
+.strip.reading::after {
+  content: ''; position: absolute; top: 25.25px; left: 0; width: 44px; height: 1.5px; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--tw-label));
+  animation: tw-sweep 1.25s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes tw-sweep { from { transform: translateX(0); opacity: 0; } 15%, 85% { opacity: 1; } to { transform: translateX(284px); opacity: 0; } }
+
+/* The answers under the trace: the label is the question, the line the answer, and the
+   mark is that channel's own piece of the trace. A clear answer sits back in the
+   secondary colour; a note or a warning comes forward. */
+.brief { margin: 0 -8px 10px; }
 .brief-row {
-  position: relative; display: flex; align-items: flex-start; gap: 12px; width: 100%;
+  position: relative; display: flex; align-items: flex-start; gap: 10px; width: 100%;
   min-height: 44px; padding: 13px 8px; border: 0; margin: 0; border-radius: 10px;
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -383,23 +410,14 @@ ${REPORT_CSS}
 }
 .brief-row:hover::after { opacity: 1; }
 .brief-row > * { position: relative; z-index: 1; }
-/* The wire's column runs the full height of its row, so the runs meet between rows. */
-.b-glyph { flex: none; align-self: stretch; width: 16px; margin: -13px 0; color: var(--tw-label-2); }
-.b-glyph::before, .b-glyph::after {
-  content: ''; position: absolute; left: 7.25px; width: 1.5px; border-radius: 1px; background: var(--wire);
+.brief > * + * > .brief-row::before, .b-ph + .b-ph::before {
+  content: ''; position: absolute; top: 0; left: 36px; right: 8px;
+  height: 0.5px; background: var(--tw-separator);
 }
-.b-glyph::before { top: 0; height: 12px; }
-.b-glyph::after { top: 32px; bottom: 0; }
-/* It is tied off at the first answer and the last. */
-.brief > :first-child .b-glyph::before, .brief > :first-child .b-node .w-top,
-.brief > :last-child .b-glyph::after, .brief > :last-child .b-node .w-bot { display: none; }
-.b-node { position: absolute; top: 12px; left: 0; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.b-node .w-top, .b-node .w-bot { stroke: var(--wire); }
-.b-node .w-shape { transform-box: view-box; transform-origin: 8px 10px; }
+.b-glyph { flex: none; display: grid; width: 18px; height: 12px; margin-top: 3px; color: var(--tw-label); }
+.b-glyph svg { overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .brief-row[data-state='clear'] .b-glyph { color: var(--tw-green); }
-.brief-row[data-state='note'] .b-glyph { color: var(--tw-label); }
 .brief-row[data-state='warning'] .b-glyph { color: var(--tw-red); }
-.brief-row[data-state='warning'] .w-shape { stroke-width: 1.75; filter: drop-shadow(0 0 3px var(--tw-red)); }
 .b-label { flex: none; width: 66px; font-weight: 600; }
 .b-line {
   flex: 1; min-width: 0; color: var(--tw-label-2); font-variant-numeric: tabular-nums;
@@ -409,7 +427,7 @@ ${REPORT_CSS}
 .b-go { flex: none; margin-top: 4px; color: var(--tw-label-2); opacity: 0.35; transition: opacity 120ms ease-out; }
 .brief-row:hover .b-go, .brief-row:focus-visible .b-go { opacity: 0.9; }
 .b-ph { height: 44px; align-items: center; padding: 0 8px; }
-.b-ph .dot { width: 8px; height: 8px; margin: 0 4px; }
+.b-ph .dot { width: 18px; height: 3px; border-radius: 1.5px; }
 .b-ph .bar.short { width: 48px; }
 .b-ph .bar.long { width: 46%; height: 10px; margin-left: 14px; }
 
@@ -492,8 +510,8 @@ ${REPORT_CSS}
 /* [Ember, 6 Dec 2026] One switch for the panel's three views. The panel carries
    data-view; each view's parts are shown by CSS, so nothing is hidden one by one. */
 .panel[data-view='main'] > :is(.sheet, .more-view),
-.panel[data-view='report'] > :is(.score, .verdict-line, .scroll, .footer, .more-view),
-.panel[data-view='more'] > :is(.score, .verdict-line, .scroll, .footer, .sheet) { display: none; }
+.panel[data-view='report'] > :is(.score, .strip, .verdict-line, .scroll, .footer, .more-view),
+.panel[data-view='more'] > :is(.score, .strip, .verdict-line, .scroll, .footer, .sheet) { display: none; }
 
 /* The More view: pushed over the first view, as the report sheet is. */
 .more-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -721,7 +739,16 @@ ${REPORT_CSS}
   /* Three digits ("100") sit inside the dial's ticks (inner diameter 83px). */
   --tw-size-score: 40px;
 }
-.panel { --glow: var(--tw-accent); color-scheme: dark; }
+.panel {
+  /* [Ember, 6 Dec 2026] Bone in place of the stock blue: controls are quiet, so colour
+     means a reading. Measurements are set in the system's fixed-width face. */
+  --tw-accent: #ece8df; --tw-accent-tint: rgba(236, 232, 223, 0.11);
+  --tw-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --glow: var(--tw-accent); color-scheme: dark;
+}
+.note, .domain { font-family: var(--tw-mono); letter-spacing: -0.02em; }
+.text-btn { font-weight: 600; }
+.where a { text-decoration: underline; text-underline-offset: 2px; }
 .panel:has(.ring[data-band='straightforward']) { --glow: var(--tw-green); }
 .panel:has(.ring[data-band='some_pressure']) { --glow: var(--tw-amber); }
 .panel:has(.ring[data-band='manipulative']) { --glow: var(--tw-red); }
@@ -765,12 +792,13 @@ ${REPORT_CSS}
   .report.arrive, .report.arrive .g-line, .ch-stat dd.roll, .slots.rolling .reel { animation: none; }
   .report.arrive .g-line { stroke-dasharray: none; }
   .seg .thumb { transition: none; }
+  .strip.reading::after { animation: none; display: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .brief { --wire: var(--tw-label-2); }
+  .trace path { stroke: var(--tw-label-2); }
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--tw-surface-solid); box-shadow: inset 0 0 0 1px var(--tw-label-2), var(--tw-shadow-panel); }
 }
 `;
@@ -794,11 +822,9 @@ const SHRINK = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria
 const PAUSE = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
   <path d="M4 2.5v7M8 2.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const SHIELD = `<svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path class="g-fill" d="M8 1.75 13.25 3.6v3.9c0 3.1-2.2 5.45-5.25 6.75C4.95 12.95 2.75 10.6 2.75 7.5V3.6z" stroke="none"/><path d="M8 1.75 13.25 3.6v3.9c0 3.1-2.2 5.45-5.25 6.75C4.95 12.95 2.75 10.6 2.75 7.5V3.6z"/></svg>`;
-/** [Ember, 6 Dec 2026] Nothing tripped: the wire running straight through its eyelet,
- *  the brief's own "clear" mark written large. */
+/** [Ember, 6 Dec 2026] Nothing tripped: the trace lying level between its two posts. */
 const CHECK = `<svg width="44" height="32" viewBox="0 0 44 32" fill="none" aria-hidden="true">
-  <path d="M2 16h12.5M29.5 16H42" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
-  <circle cx="22" cy="16" r="7.5" stroke="currentColor" stroke-width="1.75"/>
+  <path d="M5 16h34M5 10v12M39 10v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
 </svg>`;
 
 const NOTICE = `<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -833,6 +859,7 @@ const PANEL_HTML = `
       <span class="summary">Checking for pressure tactics</span>
     </div>
   </div>
+  <div class="strip" aria-hidden="true"><svg class="trace" viewBox="0 0 328 44" preserveAspectRatio="none"></svg><div class="strip-labels"></div></div>
   <p class="verdict-line" aria-live="polite"></p>
   <div class="scroll">
     <div class="brief" role="list" aria-label="Summary"></div>
@@ -940,6 +967,7 @@ interface Refs {
   score: HTMLElement;
   brief: HTMLElement;
   verdictLine: HTMLElement;
+  strip: HTMLElement;
   all: HTMLButtonElement;
   partsHead: HTMLElement;
   parts: HTMLElement;
@@ -1220,6 +1248,7 @@ export function mountPanel(
     score: q(shadow, '.score'),
     brief: q(shadow, '.brief'),
     verdictLine: q(shadow, '.verdict-line'),
+    strip: q(shadow, '.strip'),
     all: q(shadow, '.all') as HTMLButtonElement,
     partsHead: q(shadow, '.parts-h'),
     parts: q(shadow, '.parts'),
@@ -1281,6 +1310,7 @@ export function mountPanel(
   });
   showAll = false;
   briefRows.clear();
+  traceKey = '';
   refs.defuse.addEventListener('click', () => callbacks?.defuse());
   refs.pause.addEventListener('click', () => callbacks?.pause());
   refs.pause.hidden = opts.pausable !== true;
@@ -1830,10 +1860,78 @@ function syncAll(): void {
   refs.all.setAttribute('aria-expanded', String(showAll));
 }
 
-/** The wire at each answer (16 × 20, the wire at x = 8): through an eyelet when clear,
- *  bowed at a note, kinked like the mark's own wire where something was tripped. */
-const node = (shape: string): string =>
-  `<svg class="b-node" width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path class="w-top" d="M8 0v5.5"/><path class="w-bot" d="M8 14.5V20"/>${shape}</svg>`;
+/** Each answer's mark is its channel of the trace in small: level, a swell, a burst. */
+const mark = (d: string): string =>
+  `<svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="${d}"/></svg>`;
+const BRIEF_GLYPH: Record<BriefRow['state'], string> = {
+  clear: mark('M1 6h16'),
+  note: mark('M1 6h3q5-8.5 10 0h3'),
+  warning: mark('M1 6h2.5l3-5 3 10 3-7.5 2 2.5H17'),
+};
+
+const TRACE_W = 328;
+const TRACE_Y = 26;
+let traceKey = '';
+
+/** One channel of the trace, from x0 to x1 along the baseline. */
+function tracePath(state: BriefRow['state'], x0: number, x1: number): string {
+  const c = (x0 + x1) / 2;
+  const y = TRACE_Y;
+  const at = (dx: number, py: number): string => `${(c + dx).toFixed(1)} ${String(py)}`;
+  const mid =
+    state === 'clear'
+      ? ''
+      : state === 'note'
+        ? `H${(c - 10).toFixed(1)}Q${at(0, y - 17)} ${at(10, y)}`
+        : `H${(c - 14).toFixed(1)}L${at(-9, 7)} ${at(-3, 41)} ${at(2, 14)} ${at(6, 32)} ${at(10, y)}`;
+  return `M${x0.toFixed(1)} ${String(y)}${mid}H${x1.toFixed(1)}`;
+}
+
+/** The trace across the face. `null`: the page is being read (a level line and a
+ *  running pulse). An empty list puts the strip away. Redrawn only when a channel's
+ *  state changes; on a new result it is drawn from left to right (a mask, rule 5). */
+function renderTrace(list: BriefRow[] | null, animate: boolean): void {
+  if (!refs) return;
+  const strip = refs.strip;
+  const key = list === null ? 'reading' : list.map((b) => `${b.key}:${b.state}`).join(' ');
+  if (key === traceKey) return;
+  traceKey = key;
+  strip.hidden = key === '';
+  strip.classList.toggle('reading', list === null);
+  const svg = q(strip, '.trace');
+  const labels = q(strip, '.strip-labels');
+  if (list === null) {
+    svg.innerHTML = `<path class="t-idle" d="M0 ${String(TRACE_Y)}H${String(TRACE_W)}"/>`;
+    labels.replaceChildren();
+    return;
+  }
+  const w = TRACE_W / Math.max(1, list.length);
+  svg.innerHTML = list
+    .map(
+      (b, i) =>
+        `<path class="t-${b.state}" pathLength="1" d="${tracePath(b.state, i * w, (i + 1) * w)}"/>`,
+    )
+    .join('');
+  labels.replaceChildren(
+    ...list.map((b) => {
+      const span = document.createElement('span');
+      span.dataset.state = b.state;
+      span.textContent = b.label;
+      return span;
+    }),
+  );
+  if (!animate) return;
+  svg.querySelectorAll('path').forEach((path, i) => {
+    path.animate(
+      [
+        { strokeDasharray: '1', strokeDashoffset: 1 },
+        { strokeDasharray: '1', strokeDashoffset: 0 },
+      ],
+      { duration: 130, delay: i * 130, easing: 'linear', fill: 'backwards' },
+    );
+  });
+}
+
 /** The verdict sentence. It arrives at once; when Granite's own sentence replaces the
  *  device's, the two crossfade (rule 3). `null` puts the line away (no result). */
 function setVerdict(text: string | null, animate: boolean): void {
@@ -1843,22 +1941,6 @@ function setVerdict(text: string | null, animate: boolean): void {
   swapText(el, text ?? '', animate && text !== '' && el.textContent !== '');
 }
 
-const BRIEF_GLYPH: Record<BriefRow['state'], string> = {
-  clear: node(
-    '<path class="w-top" d="M8 5.5v1.25"/><path class="w-bot" d="M8 13.25v1.25"/><circle class="w-shape" cx="8" cy="10" r="3.25"/>',
-  ),
-  note: node('<path class="w-shape" d="M8 5.5C8 8 11 8.25 11 10s-3 2-3 4.5"/>'),
-  warning: node('<path class="w-shape" d="M8 5.5 13.25 10 8 14.5"/>'),
-};
-/** Tripped: the kink snaps out past its rest and settles, once (rule 1). */
-const TWANG: Keyframe[] = [
-  { transform: 'scaleX(0)' },
-  { transform: 'scaleX(1.7)', offset: 0.22 },
-  { transform: 'scaleX(0.55)', offset: 0.44 },
-  { transform: 'scaleX(1.22)', offset: 0.64 },
-  { transform: 'scaleX(0.92)', offset: 0.82 },
-  { transform: 'scaleX(1)' },
-];
 const CHEVRON =
   '<svg class="b-go" width="6" height="10" viewBox="0 0 6 10" fill="none" aria-hidden="true"><path d="M1 1l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const briefRows = new Map<BriefRow['key'], HTMLButtonElement>();
@@ -1876,6 +1958,7 @@ function renderBrief(list: BriefRow[] | null, animate: boolean): void {
         3,
       );
     box.hidden = false;
+    renderTrace(null, false);
     return;
   }
   box.querySelectorAll('.b-ph').forEach((ph) => ph.remove());
@@ -1908,42 +1991,21 @@ function renderBrief(list: BriefRow[] | null, animate: boolean): void {
     if (item && box.children[i] !== item) box.insertBefore(item, box.children[i] ?? null);
     if (btn.dataset.state !== b.state) {
       btn.dataset.state = b.state;
-      const glyph = q(btn, '.b-glyph');
-      glyph.innerHTML = BRIEF_GLYPH[b.state];
-      if (animate) {
-        // The wire is strung down the answers, one row after the next (a mask, rule 5);
-        // a tripped row then twangs. A replay arrives still (rule 7).
-        const wait = fresh ? i * 70 : 0;
-        if (fresh) {
-          btn.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: 200,
-            delay: wait,
-            fill: 'backwards',
-          });
-          glyph.animate(
-            [{ clipPath: 'inset(0 -8px 100% -8px)' }, { clipPath: 'inset(0 -8px 0 -8px)' }],
-            {
-              duration: 240,
-              delay: wait,
-              easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-              fill: 'backwards',
-            },
-          );
-        }
-        if (b.state === 'warning')
-          glyph.querySelector('.w-shape')?.animate(TWANG, {
-            duration: 560,
-            delay: wait + (fresh ? 160 : 0),
-            easing: 'ease-out',
-            fill: 'backwards',
-          });
-      }
+      q(btn, '.b-glyph').innerHTML = BRIEF_GLYPH[b.state];
+      // New rows follow the trace in, one after the next; a replay arrives still (rule 7).
+      if (animate && fresh)
+        btn.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 200,
+          delay: 120 + i * 70,
+          fill: 'backwards',
+        });
     }
     swapText(q(btn, '.b-line'), b.line, animate && btn.title !== '');
     btn.title = b.line;
     btn.setAttribute('aria-label', `${b.label}, ${b.state}: ${b.line}`);
   });
   box.hidden = list.length === 0;
+  renderTrace(list, animate);
 }
 
 let dealKey = '';

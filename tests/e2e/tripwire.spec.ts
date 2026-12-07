@@ -1730,7 +1730,7 @@ test.describe('verdict', () => {
     page,
     worker,
   }) => {
-    await page.goto(`${SHOP}/cart.html`);
+    await page.goto(`${SHOP}/reviews.html`);
     await clickToolbar(worker);
     const p = panel(page);
     await expect(p.verdictLine).toHaveText('');
@@ -1738,12 +1738,46 @@ test.describe('verdict', () => {
     const before = await p.verdictLine.evaluate((el) => (el as HTMLElement).offsetHeight);
     await waitForFinal(page);
     await expect(p.verdictLine).toHaveText(
-      'No returns, shipping, privacy, terms or contact page. Do not enter card details here.',
+      'Says 4.8 stars; its own breakdown averages 3.2. Take your time before buying.',
     );
     // Two lines were kept for it, so nothing below moved when it arrived.
     expect(await p.verdictLine.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(before);
     await openMore(page);
     await expect(p.verdictLine).toBeHidden();
+  });
+
+  // [Ember, 6 Dec 2026] A longer sentence takes a third line and is never cut: before
+  // the instrument rework the panel squeezed this one and clipped its last word.
+  test('a three-line verdict is shown whole', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const line = panel(page).verdictLine;
+    await expect(line).toHaveText(
+      'No returns, shipping, privacy, terms or contact page. Do not enter card details here.',
+    );
+    const [shown, needed] = await line.evaluate((el) => [el.clientHeight, el.scrollHeight]);
+    expect(shown).toBe(needed);
+  });
+
+  // [Ember, 6 Dec 2026] The instrument's trace: a channel for each answer, in its state.
+  test("the trace has one channel for each answer, in that answer's state", async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    const rows = await p.root
+      .locator('.brief-row')
+      .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.state));
+    const channels = await p.root
+      .locator('.trace path')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('class')?.replace('t-', '')));
+    expect(channels).toEqual(rows);
+    expect(channels).toContain('warning');
+    await expect(p.root.locator('.strip')).toHaveAttribute('aria-hidden', 'true');
   });
 
   test('a page that could not be checked has no verdict', async ({ page, worker }) => {

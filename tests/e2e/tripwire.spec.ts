@@ -1906,3 +1906,114 @@ test.describe('more view sections', () => {
     );
   });
 });
+
+// [Ember, 6 Dec 2026] More, "Settings": what a buyer changes while shopping.
+test.describe('settings in the panel', () => {
+  const openSettings = async (page: import('@playwright/test').Page) => {
+    await openMore(page);
+    const root = page.locator('tripwire-root');
+    await root.locator('#tw-tab-settings').click();
+    await expect(root.locator('.switch[data-check="trackers"]')).toBeVisible();
+    return root;
+  };
+
+  test('a switch turned off in the panel is off on the settings page, and the reverse', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const root = await openSettings(page);
+    const deals = root.locator('.switch[data-check="deals"]');
+    await expect(deals).toHaveAttribute('aria-checked', 'true');
+    await deals.click();
+    await expect(deals).toHaveAttribute('aria-checked', 'false');
+    await expect(root.locator('.set-apply')).toHaveText('Rescan to apply');
+    await expect(root.locator('.set-apply')).toBeVisible();
+    const id = new URL(worker.url()).host;
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${id}/options.html`);
+    await expect(options.locator('#chk-deals')).toHaveAttribute('aria-checked', 'false');
+    await options.locator('#chk-reviews').click();
+    await options.locator('#chk-deals').click();
+    await options.close();
+    // The panel is built again on the next look, from what is stored now.
+    await page.reload();
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const again = await openSettings(page);
+    await expect(again.locator('.switch[data-check="reviews"]')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    await expect(again.locator('.switch[data-check="deals"]')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
+  });
+
+  test('Trackers off, then Rescan: the section goes and the row reads "Switched off"', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await stubTrackers(context);
+    await page.goto(`${SHOP}/tracking.html`);
+    await page.waitForLoadState('load');
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(panel(page).briefRow('trackers')).toHaveAttribute('data-state', 'note');
+    const root = await openSettings(page);
+    await root.locator('.switch[data-check="trackers"]').click();
+    // The footer's Rescan is out of sight under More: this button does the same.
+    await root.locator('.set-apply').click();
+    await waitForFinal(page);
+    await expect(panel(page).briefRow('trackers').locator('.b-line')).toHaveText('Switched off');
+    await expect(panel(page).briefRow('trackers')).toHaveAttribute('data-state', 'clear');
+    await openMore(page);
+    await expect(root.locator('details[data-sec="trackers"]')).toBeHidden();
+    await root.locator('#tw-tab-settings').click();
+    await expect(root.locator('.set-apply')).toBeHidden();
+    await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
+  });
+
+  test('Forget empties what Tripwire remembers and says so', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const kept = (): Promise<string[]> =>
+      worker.evaluate(async () =>
+        Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith('tripwire_')),
+      );
+    expect((await kept()).length).toBeGreaterThan(0);
+    const root = await openSettings(page);
+    const forget = root.locator('.set-forget');
+    await expect(forget).toHaveText('Forget 1 site');
+    await forget.click();
+    await expect(forget).toHaveText('Forgotten');
+    await expect(forget).toBeDisabled();
+    expect(await kept()).toEqual([]);
+  });
+
+  test('nothing remembered: the button says so; every switch is a 44 pt target', async ({
+    page,
+    worker,
+  }) => {
+    await worker.evaluate(() => chrome.storage.local.set({ checksOff: ['history'] }));
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const root = await openSettings(page);
+    await expect(root.locator('.set-forget')).toHaveText('Nothing remembered');
+    await expect(root.locator('.set-forget')).toBeDisabled();
+    await expect(root.locator('.switch')).toHaveCount(17);
+    // The probe stops a pixel inside each edge: 42 measured is a 44 pt target.
+    expect(await hitBox(page, 'tripwire-root', '.more-body .switch')).toBeGreaterThanOrEqual(42);
+    expect(await hitBox(page, 'tripwire-root', '.set-all')).toBeGreaterThanOrEqual(42);
+    await expect(root.locator('.set-data p')).toHaveCount(3);
+    await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
+  });
+});

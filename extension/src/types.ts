@@ -83,7 +83,9 @@ export type ExtensionMessage =
   /** [Ember, 6 Dec 2026] The verdict sentence: the brief's rows as facts, nothing else. */
   | { type: 'VERDICT'; facts: string[] }
   /** [Ember, 1 Dec 2026] The domain-age lookup: the bare domain, nothing else. */
-  | { type: 'DOMAIN_AGE'; domain: string };
+  | { type: 'DOMAIN_AGE'; domain: string }
+  // [Ember, 6 Dec 2026] The panel's "All settings" row.
+  | { type: 'OPEN_OPTIONS' };
 
 export interface ReportReply {
   summary: string;

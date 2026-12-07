@@ -21,6 +21,7 @@ const base: BriefInput = {
   stars: null,
   hasReviews: false,
   pending: 0,
+  off: [],
 };
 
 const brief = (over: Partial<BriefInput>): BriefRow[] => buildBrief({ ...base, ...over });
@@ -313,6 +314,25 @@ describe('brief – Reviews', () => {
     expect(row({ hasReviews: true }, 'reviews')).toMatchObject({
       state: 'clear',
       line: 'Reviews found; nothing odd measured',
+    });
+  });
+});
+
+// [Ember, 6 Dec 2026] A check the buyer switched off is not passed off as a clean answer.
+describe('brief – checks switched off', () => {
+  it('Site and Trackers say so, whatever was on the page', () => {
+    const rows = brief({
+      off: ['site', 'trackers'],
+      safety: [{ level: 'warning', kind: 'site', title: "Uses the name Nike, but isn't nike.com" }],
+      trackers: [{ kind: 'ads', company: 'Meta' }],
+    });
+    expect(rows.find((r) => r.key === 'site')).toMatchObject({
+      state: 'clear',
+      line: 'Switched off',
+    });
+    expect(rows.find((r) => r.key === 'trackers')).toMatchObject({
+      state: 'clear',
+      line: 'Switched off',
     });
   });
 });

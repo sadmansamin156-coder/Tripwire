@@ -93,6 +93,10 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
     void callVerdict(message.facts.slice(0, 6).map((f) => f.slice(0, 200))).then(sendResponse);
     return true;
   }
+  if (message.type === 'OPEN_OPTIONS') {
+    void chrome.runtime.openOptionsPage();
+    return false;
+  }
   if (message.type === 'DOMAIN_AGE') {
     // undefined cannot cross the message channel: "unknown" stands for it.
     void callDomainAge(message.domain).then((t) => {

@@ -25,6 +25,7 @@ const base: BriefInput = {
   stars: null,
   hasReviews: false,
   pending: 0,
+  off: [],
 };
 
 describe('verdict – what Granite may say', () => {

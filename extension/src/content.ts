@@ -564,6 +564,7 @@ function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
     stars: reviews.stars ?? null,
     hasReviews: reviews.notes.length > 0 || reviews.stars !== undefined || reviews.source !== null,
     pending,
+    off: [...checksOff],
   });
 }
 

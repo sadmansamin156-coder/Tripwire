@@ -36,6 +36,8 @@ export interface BriefInput {
   hasReviews: boolean;
   /** Suspects Granite is still judging: until it answers, Pressure does not say "none". */
   pending: number;
+  /** [Ember, 6 Dec 2026] Checks the buyer switched off: a row that always answers says so. */
+  off: string[];
 }
 
 export const PRICE_PATTERNS: PatternId[] = ['hidden_costs', 'price_bait', 'forced_continuity'];
@@ -51,6 +53,7 @@ function siteRow(input: BriefInput): BriefRow {
     state,
     line,
   });
+  if (input.off.includes('site')) return row('clear', 'Switched off');
   const warning = notes.find((n) => n.level === 'warning');
   if (warning) return row('warning', warning.title);
   const caution = notes.find((n) => n.level === 'caution');
@@ -69,6 +72,7 @@ function trackersRow(input: BriefInput): BriefRow {
     state,
     line,
   });
+  if (input.off.includes('trackers')) return row('clear', 'Switched off');
   if (input.afterReject > 0)
     return row('warning', `${String(input.afterReject)} kept loading after you pressed Reject`);
   const n = input.trackers.length;

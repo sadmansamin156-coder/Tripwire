@@ -22,6 +22,7 @@ import type { SiteTrend } from '../siteHistory.js';
 import { formatDay } from '../proof/history.js';
 import { REPORT_CSS, type StarData } from '../report.js';
 import { calmSummary, type BriefRow } from '../brief.js';
+import { renderSettings } from './settingsView.js';
 
 const HOST_TAG = 'tripwire-root';
 const STAGGER_MS = 140;
@@ -539,6 +540,43 @@ ${REPORT_CSS}
 .sec-body > .sect:first-child { margin-top: 2px; }
 .sec-body > :is(.group, .card):first-child { margin-top: 0; }
 .more-empty { margin: 28px 8px; text-align: center; color: var(--tw-label-2); }
+/* [Ember, 6 Dec 2026] Settings under More. The switch is the settings page's, in the
+   instrument's terms: bone when on, since colour is kept for readings. */
+.more-body .sect { margin-left: 0; }
+.more-body > .sect:first-child { margin-top: 4px; }
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 44px; padding: 0 14px; box-sizing: border-box; position: relative;
+}
+.set-row + .set-row::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; height: 0.5px; background: var(--tw-separator); }
+.switch {
+  position: relative; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px;
+  background: var(--tw-fill); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.switch::after { content: ''; position: absolute; inset: -9px 0; }
+.switch[aria-checked='true'] { background: var(--tw-accent); }
+.switch .knob {
+  position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 11px;
+  background: var(--tw-label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1), width 160ms cubic-bezier(0.32, 0.72, 0, 1), background-color 200ms ease-out;
+}
+.switch[aria-checked='true'] .knob { transform: translateX(18px); background: #1c1c1e; }
+.switch:active .knob { width: 27px; }
+.switch[aria-checked='true']:active .knob { transform: translateX(13px); }
+.switch:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: 3px; }
+/* The footer and its Rescan are out of sight under More, so the way to apply a changed
+   check waits here, below the list, whichever tab is showing. */
+.set-apply { display: none; flex: none; margin: 10px 16px 14px; }
+.more-view.changed .set-apply { display: block; }
+.set-forget { width: 100%; margin: 8px 0; }
+.set-forget:disabled { opacity: 0.5; cursor: default; }
+.set-data p { margin: 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); line-height: 1.4; }
+.set-data p + p { margin-top: 8px; }
+.group.set + .group.set, .set-data + .group.set { margin-top: 12px; }
+.set-all { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; border-radius: inherit; }
+.set-all svg { color: var(--tw-label-2); }
+.set-all:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: -2px; }
 /* Segmented control (apple-web-ui, after options.css): a 32px capsule track, 2px
    padding, the thumb concentric inside it (16 - 2 = 14) and gliding on the chrome
    curve. Each tab's target is extended to 44px (rule 8); the 10px above keeps it
@@ -817,6 +855,7 @@ ${REPORT_CSS}
   .seg .thumb { transition: none; }
   .strip.reading::after { animation: none; display: none; }
   .sec::details-content, .sec-go { transition: none; }
+  .switch, .switch .knob { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -976,6 +1015,7 @@ const PANEL_HTML = `
       <p class="more-empty" hidden>Nothing more to show for this page.</p>
     </div>
     <div class="more-body" id="tw-pane-settings" data-tab="settings" role="tabpanel" aria-labelledby="tw-tab-settings" hidden></div>
+    <button class="tinted set-apply" type="button">Rescan to apply</button>
   </div>
   <div class="footer">
     <span class="credit">Checked by IBM Granite</span>
@@ -1370,6 +1410,7 @@ export function mountPanel(
     openMore();
   });
   refs.moreBack.addEventListener('click', closeMore);
+  q(refs.moreView, '.set-apply').addEventListener('click', () => callbacks?.rescan());
   refs.seg.addEventListener('click', (e) => {
     const tab = (e.target as Element).closest<HTMLElement>('[role="tab"]');
     if (tab) selectTab(tab.dataset.tab === 'settings' ? 'settings' : 'page', false);
@@ -1750,6 +1791,8 @@ export function renderScanning(): void {
   renderCharts(null);
   renderBrief(null, false);
   syncSections(null, []);
+  // A new scan applies the settings: "Rescan to apply" has been done.
+  refs.moreView.classList.remove('changed');
   setVerdict('', false);
   setShowAll(false, false);
   setView('main');
@@ -2447,6 +2490,15 @@ function selectTab(tab: MoreTab, focus: boolean): void {
   }
   for (const body of refs.moreView.querySelectorAll<HTMLElement>('.more-body'))
     body.hidden = body.dataset.tab !== tab;
+  // [Ember, 6 Dec 2026] The settings are built the first time the tab is opened. A
+  // changed check says what it takes to apply it: the page was scanned with the old one.
+  const pane = q(refs.moreView, '.more-body[data-tab="settings"]');
+  if (tab !== 'settings' || pane.dataset.built) return;
+  pane.dataset.built = 'true';
+  const more = refs.moreView;
+  void renderSettings(pane, () => {
+    more.classList.add('changed');
+  });
 }
 
 /** The brief row each section answers to: its line is the section's line. */

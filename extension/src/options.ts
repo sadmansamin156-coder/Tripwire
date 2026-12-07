@@ -5,6 +5,8 @@
 import { DEFAULT_PROXY_URL } from './config.js';
 import { forgetHistory } from './proof/history.js';
 import { SITE_PREFIX, siteOf, type Visit } from './siteHistory.js';
+// [Ember, 6 Dec 2026] The checks are read and written through the module the panel uses.
+import { readChecksOff, setCheck } from './settings.js';
 
 const form = document.getElementById('proxy-form') as HTMLFormElement;
 const input = document.getElementById('proxy') as HTMLInputElement;
@@ -71,8 +73,7 @@ input.addEventListener('input', () => {
 const checks = Array.from(document.querySelectorAll<HTMLButtonElement>('.switch.check'));
 
 async function loadChecks(): Promise<void> {
-  const stored = await chrome.storage.local.get('checksOff');
-  const off = new Set(Array.isArray(stored.checksOff) ? stored.checksOff.map(String) : []);
+  const off = await readChecksOff();
   for (const sw of checks)
     sw.setAttribute('aria-checked', String(!off.has(sw.dataset.check ?? '')));
 }
@@ -81,15 +82,16 @@ for (const sw of checks) {
   sw.addEventListener('click', () => {
     const on = sw.getAttribute('aria-checked') !== 'true';
     sw.setAttribute('aria-checked', String(on));
-    const off = checks
-      .filter((c) => c.getAttribute('aria-checked') !== 'true')
-      .map((c) => c.dataset.check ?? '');
-    void chrome.storage.local.set({ checksOff: off });
+    void setCheck(sw.dataset.check ?? '', on);
   });
 }
 
 void load();
 void loadChecks();
+// The panel's Settings tab changes the same checks while this page is open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && 'checksOff' in changes) void loadChecks();
+});
 
 // [Ember] The whole cell is the field's target, not only its 32px box (motion rule 8).
 form.addEventListener('pointerdown', (e) => {

@@ -371,3 +371,36 @@ npm run e2e        → 84 passed
 - Found on the way: pressing a brief row opened More with the section asked for left below the fold, because the pane was scrolled while the section was still growing. A section opened by a row press now opens whole and is then brought into view (the view itself is arriving, so there is no jump). Proved by a new test and by the README's own screenshot.
 - A consequence to know: the test suite's proxy is the mock, so every screenshot the suite takes now reads "Granite is not running" in the footer, which is true of how it was made. The README's two images are to be retaken against live Granite in Step 15.
 - Proof, 6 Dec: lint and typecheck clean; 426 unit tests; `playwright -g "offline|settings|scan results"` 26 passed with the new wording, plus "Delivery in view" and the More sections (7 passed). `npm run demo` run three ways here: with Granite (granite4:micro found), with Ollama's address unreachable, and with a model name that is not installed; each printed the right line. Clean clone: cloned into a scratch folder outside the repo with this step's changes, `npm install`, `npm run demo`; the Demo Shop answered, `POST /classify` answered with `"backend":"ollama"` in 13 s, `extension/dist/manifest.json` was built, and Chromium loaded that build and scanned the product page (2 tests passed in the clone). Not done by me: loading it by hand in Sir's own Chrome.
+- **Step 14, field test on live sites** (`detect/fakeUrgency.ts`, `detect/tricks.ts`, `detect/blocked.ts`, `detect/siteCheck.ts`, new `tests/fieldlive.test.ts`, `README.md`): the built extension in headless Chromium with live `granite4:micro`, no sign-in anywhere, two or three scans per site, over four passes on 6 Dec. The panel opened in 22 to 217 ms after the click (one first load at 2131 ms on Booking). Eleven false alarms found, eleven fixed, each with a test made from the markup that raised it:
+  1. A clock is not a countdown: check-in "3:00 PM" (Booking), a video's length "1:25" (BBC), a sale's stated end "Dec 13, 11:59 EST" and a model car's scale "1:43" (AliExpress). A time is a countdown only when it is short, has no am/pm or time zone, and sits beside deadline words.
+  2. Urgency wording in prose is not pressure: a legal footnote "limited time" (Apple), a news sentence "due to expire" (BBC). Skipped in elements over 200 characters.
+  3. An ordinary ad label is not a hidden ad: "Advertisement" at 10 px, 7.6:1 (BBC).
+  4. A pop-up that lets you stay or confirm has a way out: "Stay on Amazon.com" (Amazon), "Confirm" on Aldi's store picker.
+  5. A shop has its pages while a pop-up covers them: Everlane and Aldi mark the page aria-hidden under a pop-up, and both were told "Do not enter card details here". Footer links now count whether or not they show.
+  6. A link that says "check out" in a sentence is not a buy button: it made YouTube a shop with no returns page.
+  7. Block and error pages get no score: eBay "Something went wrong", an empty page (otto.de), "System maintenance" (Patagonia, Fnac), "Unusual Traffic Detected" (See Tickets).
+- The table, as each site stands on the fixed build:
+
+  | # | Kind | Site | Result | Note |
+  |---|---|---|---|---|
+  | 1 | Marketplace | ebay.com | 100, clean | First load each time was eBay's own error page: not checked, which is right. One load in three showed one unproven "Countdown pressure" (79%); eBay does run timed deals; the text was not captured |
+  | 2 | Marketplace | amazon.com (AirPods Pro) | 100, clean | Delivery: "No delivery date or returns policy stated" (the page said the item cannot ship here). No Reviews row though the page has reviews: not investigated |
+  | 3 | Marketplace | aliexpress.com | 100, clean after fix | 9 trackers. etsy.com refused the visit |
+  | 4 | Fashion | everlane.com | 100, clean after fix | 10 trackers, 1 records the screen. One unproven countdown on one load of six (its sale pop-up), not seen again |
+  | 5 | Fashion | patagonia.com | Not checked | Down for maintenance; scored 100 before the fix. asos.com and uniqlo.com refused the visit |
+  | 6 | Electronics | samsung.com | 100, clean | 8 trackers, 1 records the screen. newegg.com refused the visit |
+  | 7 | Electronics | apple.com (buy Mac) | 100, clean after fix | No trackers |
+  | 8 | Grocery | aldi.us | 100, clean after fix | 7 trackers loaded before the cookie answer. waitrose.com failed to load; wholefoodsmarket.com gave "Page Not Found" (not checked) |
+  | 9 | Tickets | dice.fm | 100, wrongly | A one-line refusal, read as an empty page: the known miss, now stated in the README. seetickets.com, ticketweb.com, seatgeek.com and eventbrite.com all refused. **No ticket site was really checked** |
+  | 10 | Subscription | spotify.com/premium | 100, clean | 5 trackers |
+  | 11 | Travel | booking.com (The Savoy) | 100, clean after fix | 7 trackers. No Price row |
+  | 12 | One product | allbirds.com | 100, clean | 7 trackers (first pass only; sent on to a collection page) |
+  | 13 | Not English | otto.de, zalando.de, fnac.com, decathlon.fr, mediamarkt.de | Not checked | Empty page, timeout, maintenance, two bot checks. **No non-English shop was really checked** |
+  | 14 | News | bbc.com article | 100, clean after fix | 2 trackers |
+  | 15 | Bank | chase.com | 100, clean | No trackers |
+  | 16 | Web app, search, video | notion.com, duckduckgo.com, youtube.com | 100, clean (YouTube after fix) | Notion 8 trackers, 1 records the screen |
+
+- Single-page moves, with "Scan pages as they open" on: YouTube (search results to a video) and open.spotify.com (search to a genre) both changed page without a reload and both were scanned afresh; Spotify's Trackers row changed from 1 to 3. Neither is a shop moving product to product: Everlane, Notion and Apple reload, and Nike did not answer a click in the headless browser. With the panel open in full, a move leaves it alone by design (Rescan is the buyer's).
+- Not done: the delivery outcomes compared by eye. No live page in the run showed reviews to Tripwire, so Granite sorted none outside the fixture. A rule tried and withdrawn: "a short page with nothing to press is empty" also caught a real page in the suite.
+- Granite's verdict line was sound on the final pass. Two odd ones on earlier passes: "none have been proven effective" (Booking) and "Do not enter card details there" for Aldi's store picker (gone with the finding).
+- Proof, 6 Dec: lint and typecheck clean; 449 unit tests (23 new, `tests/fieldlive.test.ts`); `playwright -g "scan results|new things|interaction|verdict|brief|protection"` 56 passed. Headless Chromium only: real Chrome by hand, Safari and a real trackpad are still owed.

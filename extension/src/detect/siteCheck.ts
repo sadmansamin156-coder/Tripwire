@@ -537,7 +537,9 @@ export function looksLikeShop(doc: Document, href: string): boolean {
     doc.querySelectorAll('button, a, input[type=submit], [role=button]'),
   )) {
     const text = el instanceof HTMLInputElement ? el.value : el.textContent;
-    if (SHOP_BUTTON.test(text)) return true;
+    // [Ember, 6 Dec 2026] Field test: a YouTube description link, "Check out APTHCRY
+    // Socks! Use code…", made YouTube a shop with no returns page. A buy button is short.
+    if (text.trim().length <= 40 && SHOP_BUTTON.test(text)) return true;
   }
   return false;
 }
@@ -557,8 +559,10 @@ const TRUST_PAGES: { key: string; name: string; re: RegExp }[] = [
 /** Which of the usual shop pages the page links to (returns, shipping, privacy, …). */
 export function trustPages(doc: Document): Set<string> {
   const found = new Set<string>();
+  // [Ember, 6 Dec 2026] Field test: with a pop-up open, Everlane and Aldi mark the whole
+  // page aria-hidden, footer included, and both were told "Do not enter card details
+  // here". The question is whether the shop has these pages, not whether they show now.
   for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
-    if (hiddenByMarkup(a)) continue;
     const href = a.getAttribute('href') ?? '';
     const text = `${a.textContent} ${href.replace(/[-_/]/g, ' ')}`;
     for (const p of TRUST_PAGES) if (p.re.test(text)) found.add(p.key);

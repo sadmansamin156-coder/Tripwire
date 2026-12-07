@@ -124,6 +124,15 @@ Tripwire collects nothing: no account, no analytics, no server of ours. The exte
 - **When it runs:** when you click. If you turn on "Scan pages as they open", also as each page loads, except sign-in pages.
 - No key lives in the extension. A watsonx.ai key, if used, stays in the proxy's `proxy/.env`, which git ignores.
 
+## What it does not cover
+
+- **Pages inside another company's frame.** A checkout or review widget served in a frame from another company is not read; Tripwire reads the page you are on.
+- **Languages the wording checks have no words for.** The checks that read wording (pressure phrases, guilt-trip wording, delivery and returns terms) know English. A shop in another language still gets everything that is measured: timers, prices along the way, trackers, the site check and the public records.
+- **Pages behind a sign-in.** Tripwire never signs in and automatic scans skip sign-in pages.
+- **Reviews a shop loads only on a separate page.** Past buyers' deliveries are sorted from the reviews shown on the page in front of you.
+- **Every way a site can refuse a visit.** Tripwire knows the usual block, bot-check, error and maintenance pages and gives them no score. A refusal in unusual words is read as an ordinary, empty page.
+- **Comparing across shops, and calling a review fake or a site a scam.** Tripwire states what it measured on this page.
+
 ## Tests
 
 ```bash

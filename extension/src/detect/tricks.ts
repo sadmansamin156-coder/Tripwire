@@ -196,7 +196,10 @@ export function detectDisguisedAds(root: Document | Element): Candidate[] {
     const contrast = contrastRatio(cs.color, effectiveBackground(el));
     const opacity = parseFloat(cs.opacity);
     const faint = Number.isFinite(opacity) ? contrast * opacity : contrast;
-    if (!(size > 0) || (size >= 11 && faint >= 3)) continue;
+    // [Ember, 6 Dec 2026] Field test: the BBC's "Advertisement" label, 10px at 7.6:1, was
+    // called a hidden ad. Ten pixels in strong contrast is the trade's ordinary label;
+    // small now means under 10px.
+    if (!(size > 0) || (size >= 10 && faint >= 3)) continue;
     const card =
       el.closest(
         'li, article, [class*="card" i], [class*="product" i], [class*="item" i], [class*="result" i]',
@@ -221,8 +224,12 @@ export function detectDisguisedAds(root: Document | Element): Candidate[] {
 
 // ── A pop-up with no way out ─────────────────────────────────────────────────
 
-const WAY_OUT =
-  /\b(close|dismiss|no,? thanks?|not now|maybe later|later|skip|cancel|continue (without|to (the )?(site|shop|store|browsing))|back|exit|reject|decline|no)\b|^[×✕✖xX]$/i;
+// [Ember, 6 Dec 2026] Field test: Amazon's "Choose your Amazon website" was called a
+// pop-up with no way out; its way out is "Stay on Amazon.com". Staying is a way out.
+// Aldi's "How would you like to shop?" has one button, Confirm, which keeps the store
+// already chosen and closes the box: pressing it is the way out.
+export const WAY_OUT =
+  /\b(close|dismiss|no,? thanks?|not now|maybe later|later|skip|cancel|continue (without|to (the )?(site|shop|store|browsing))|back|exit|reject|decline|no|stay( on| here| in)?|keep (shopping|browsing)|confirm|ok(ay)?|got it)\b|^[×✕✖xX]$/i;
 
 export function detectNagWall(root: Document | Element): Candidate[] {
   const doc = getDoc(root);

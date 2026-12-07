@@ -2,7 +2,7 @@
 // Builds the proxy request with privacy redaction and validates the response.
 // Privacy rules from §4.6: send only text/context/evidence/pattern/id.
 import type { Candidate, CandidatePayload, ExtensionMessage } from './types.js';
-import type { ModelResult } from './merge.js';
+import { proofNote, type ModelResult } from './merge.js';
 
 // ─── Redaction ───────────────────────────────────────────────────────────────
 
@@ -44,13 +44,18 @@ export function buildPayload(candidates: Candidate[]): CandidatePayload[] {
       .filter((c) => !shouldSkipElement(c.el) && !GREETING_RE.test(c.text))
       .sort((a, b) => b.heuristicScore - a.heuristicScore)
       .slice(0, 25)
-      .map((c) => ({
-        id: c.id,
-        pattern: c.pattern,
-        text: redact(c.text.slice(0, 280)),
-        context: redact(c.context.slice(0, 400)),
-        evidence: c.evidence.map((e) => redact(e)),
-      }))
+      .map((c) => {
+        // [Ember, 6 Dec 2026] What the browser measured, in the words the row shows, so
+        // Granite's explanation can state it rather than describe the trick in general.
+        const measured = proofNote(c.evidence);
+        return {
+          id: c.id,
+          pattern: c.pattern,
+          text: redact(c.text.slice(0, 280)),
+          context: redact(c.context.slice(0, 400)),
+          evidence: [...c.evidence, ...(measured ? [`MEASURED: ${measured}`] : [])].map(redact),
+        };
+      })
   );
 }
 

@@ -1,6 +1,10 @@
 // Tripwire proxy – prompt.ts
 // System and user message builders for Granite (section 4.3 of the brief).
 // Prompt text is finalised here so it can be tuned without touching server logic.
+// [Ember, 6 Dec 2026] The MEASURED rule is the wording that measured best on
+// granite4:micro, not the plan's: the plan's longer rule, and either rule with a worked
+// example, made the explanations shorter and dropped the numbers altogether.
+// It stays on one line: wrapped, the same words gave different answers.
 
 export const SYSTEM_MESSAGE = `\
 You are Tripwire, a careful consumer-protection reviewer. You judge whether short
@@ -30,6 +34,7 @@ Rules:
 - Evidence lines starting with "PROOF:" are verified facts measured by the browser. Trust them.
 - The explanation speaks to the shopper, in plain English, at most 16 words, no jargon,
   and says what the trick does to them. Example: "This timer restarts when you reload, so the deadline isn't real."
+- Evidence lines starting with "MEASURED:" give the numbers the browser measured. Use those exact numbers in the explanation, which may then be up to 24 words.
 - Reply with JSON only, matching the schema. No prose before or after.`;
 
 export interface CandidatePayload {

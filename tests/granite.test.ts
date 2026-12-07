@@ -187,8 +187,36 @@ describe('isUsableExplanation', () => {
   it('rejects an echo of the site copy', () => {
     expect(isUsableExplanation('Only 2 left in stock — order soon!', c)).toBe(false);
   });
-  it('rejects a rambling answer', () => {
-    expect(isUsableExplanation('word '.repeat(25), c)).toBe(false);
+  // [Ember, 6 Dec 2026] Step 10: 28 words, and only numbers the browser sent.
+  it('accepts 28 words and rejects 29', () => {
+    expect(isUsableExplanation('apple '.repeat(28), c)).toBe(true);
+    expect(isUsableExplanation('apple '.repeat(29), c)).toBe(false);
+  });
+  it('accepts a measurement stated with its own numbers, and refuses an invented one', () => {
+    const timer: CandidatePayload = {
+      id: 'c2',
+      pattern: 'fake_urgency',
+      text: 'Offer ends in 04:59',
+      context: '',
+      evidence: [
+        'PROOF: timer-reset — was 299s, now 300s after 30s',
+        'MEASURED: Timer went from 4:59 back up to 5:00 after a reload',
+      ],
+    };
+    expect(
+      isUsableExplanation(
+        'The timer went from 4:59 back up to 5:00 after a reload, so the deadline is not real.',
+        timer,
+      ),
+    ).toBe(true);
+    expect(
+      isUsableExplanation(
+        'The timer restarts every 10 minutes, so the deadline is not real.',
+        timer,
+      ),
+    ).toBe(false);
+    expect(isUsableExplanation('Only 2 remain in stock, a claim made to push you.', c)).toBe(true);
+    expect(isUsableExplanation('9 in 10 shops invent low stock to push you.', c)).toBe(false);
   });
   it('accepts a real explanation', () => {
     expect(

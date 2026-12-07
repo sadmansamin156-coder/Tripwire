@@ -55,6 +55,20 @@ describe('buildPayload', () => {
     ]);
   });
 
+  // [Ember, 6 Dec 2026] Step 10: the measurement goes with the candidate, and only then.
+  it('adds a MEASURED line when the browser measured something, and none otherwise', () => {
+    const proven = {
+      ...cand('c1', 'Offer ends in 04:59'),
+      evidence: ['PROOF: timer-reset — was 299s, now 300s after 30s'],
+    };
+    const [timer, plain] = buildPayload([proven, { ...cand('c2', 'Only 2 left'), evidence: [] }]);
+    expect(timer?.evidence).toEqual([
+      'PROOF: timer-reset — was 299s, now 300s after 30s',
+      'MEASURED: Timer went from 4:59 back up to 5:00 after a reload',
+    ]);
+    expect(plain?.evidence).toEqual([]);
+  });
+
   it('sends a greeting that names nobody, with its numbers removed', () => {
     const [sent] = buildPayload([cand('c1', 'Hi there, hurry: call 555 123 4567')]);
     expect(sent).toMatchObject({

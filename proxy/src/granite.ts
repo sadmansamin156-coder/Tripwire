@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import type { CandidatePayload } from './prompt.js';
 import { callOllama, OLLAMA_MODEL } from './ollama.js';
+import { onlyKnownNumbers } from './report.js';
 import { callWatsonx, GraniteResponseSchema, type GraniteResponse } from './watsonx.js';
 import { mockClassify } from './mock.js';
 
@@ -83,7 +84,10 @@ function describesAnotherTrick(explanation: string, pattern: CandidatePayload['p
 export function isUsableExplanation(explanation: string, candidate: CandidatePayload): boolean {
   const words = (t: string): string[] => t.toLowerCase().match(/[a-z']+/g) ?? [];
   const said = words(explanation);
-  if (said.length === 0 || said.length > 20) return false;
+  // [Ember, 6 Dec 2026] Room to state a measurement (the prompt asks for 24 words), and
+  // no number the browser did not send: a figure in an explanation is a measured one.
+  if (said.length === 0 || said.length > 28) return false;
+  if (!onlyKnownNumbers(explanation, [candidate.text, ...candidate.evidence])) return false;
   if (describesAnotherTrick(explanation, candidate.pattern)) return false;
   const site = new Set(words(candidate.text));
   const echoed = said.filter((w) => w.length > 3 && site.has(w)).length;

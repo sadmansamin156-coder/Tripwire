@@ -30,7 +30,7 @@ import {
   trimBook,
   PRICE_PREFIX,
 } from '../extension/src/proof/priceHistory.js';
-import { kindOf, withKinds } from '../extension/src/siteSafety.js';
+import { domainAgeNote, kindOf, withKinds } from '../extension/src/siteSafety.js';
 import { merge, proofNote, PATTERN_TITLES } from '../extension/src/merge.js';
 import { applyAsymmetryProof } from '../extension/src/proof/asymmetry.js';
 import {
@@ -42,7 +42,12 @@ import {
 } from '../extension/src/report.js';
 import { domainUrl, callDomainAge } from '../extension/src/proxyClient.js';
 import { forgetHistory } from '../extension/src/proof/history.js';
-import { DomainRequestSchema, lookUpDomain, registrationDate } from '../proxy/src/domainAge.js';
+import {
+  DomainRequestSchema,
+  firstCapture,
+  lookUpDomain,
+  registrationDate,
+} from '../proxy/src/domainAge.js';
 import type { Candidate } from '../extension/src/types.js';
 
 const DAY = 86_400_000;
@@ -159,18 +164,41 @@ describe('the page', () => {
     expect(claimedSince('Free returns', 2026)).toBeNull();
   });
 
+  // [Ember, 6 Dec 2026] Two dates now: the registry's and the archive's first capture.
   it('dates the address and catches a story older than the site', () => {
     const now = Date.UTC(2026, 11, 1);
-    const young = ageNote(now - 20 * DAY, now, null);
-    expect([young.level, young.title]).toEqual(['warning', 'This address is 20 days old']);
-    expect(ageNote(now - 200 * DAY, now, null).level).toBe('caution');
-    const old = ageNote(Date.UTC(2010, 0, 1), now, null);
-    expect([old.level, old.title]).toEqual(['ok', 'This address is 16 years old']);
-    const story = ageNote(Date.UTC(2025, 5, 1), now, 1998);
-    expect(story.level).toBe('warning');
-    expect(story.title).toBe('Says it began in 1998; its address was registered in 2025');
-    // A claim a year before registration is ordinary.
-    expect(ageNote(Date.UTC(2010, 0, 1), now, 2009).level).toBe('ok');
+    const young = ageNote(now - 20 * DAY, now, null, null);
+    expect([young?.level, young?.title]).toEqual(['warning', 'This address is 20 days old']);
+    expect(ageNote(now - 200 * DAY, now, null, null)?.level).toBe('caution');
+    const old = ageNote(Date.UTC(2010, 0, 1), now, null, Date.UTC(2010, 2, 9));
+    expect([old?.level, old?.title]).toEqual(['ok', 'Registered 16 years ago']);
+    expect(old?.line).toBe(
+      'It was registered on 1 January 2010. First seen on the web March 2010.',
+    );
+    const story = ageNote(Date.UTC(2025, 5, 1), now, 1998, Date.UTC(2025, 6, 1));
+    expect(story?.level).toBe('warning');
+    expect(story?.title).toBe("Says 'since 1998', but the address dates from 2025");
+    // Two years' grace: a claim that close to the first date is ordinary.
+    expect(ageNote(Date.UTC(2025, 5, 1), now, 2023, null)?.title).toBe('Registered a year ago');
+    // The earlier of the two dates is the one the claim is held against.
+    expect(ageNote(Date.UTC(2025, 5, 1), now, 1998, Date.UTC(1999, 0, 1))?.title).toBe(
+      'Registered a year ago',
+    );
+    // An old firm on an old address is ordinary: the web is younger than its "since".
+    expect(ageNote(Date.UTC(1995, 0, 1), now, 1853, null)?.level).toBe('ok');
+  });
+
+  it('answers from the first capture alone, and not at all without a date', () => {
+    const now = Date.UTC(2026, 11, 1);
+    const seen = ageNote(null, now, null, Date.UTC(2004, 4, 2));
+    expect([seen?.level, seen?.title, seen?.line]).toEqual([
+      'ok',
+      'First seen on the web in 2004',
+      'First seen on the web May 2004.',
+    ]);
+    // A late first capture is not proof of a new site.
+    expect(ageNote(null, now, null, now - 30 * DAY)?.level).toBe('info');
+    expect(ageNote(null, now, null, null)).toBeNull();
   });
 
   it('puts warnings first and kinds notes by their id', () => {
@@ -505,35 +533,71 @@ describe('domain age lookup', () => {
     expect(registrationDate('nonsense')).toBeNull();
   });
 
-  it('asks the registry once and treats 404 as not known', async () => {
-    const f = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            events: [{ eventAction: 'registration', eventDate: '2026-11-20T00:00:00Z' }],
-          }),
-          { status: 200 },
-        ),
+  // [Ember, 6 Dec 2026] Two sources, asked together: the registry and the archive.
+  const rdap = (date: string): Response =>
+    new Response(JSON.stringify({ events: [{ eventAction: 'registration', eventDate: date }] }), {
+      status: 200,
+    });
+  const cdx = (stamp: string | null): Response =>
+    new Response(JSON.stringify(stamp ? [['timestamp'], [stamp]] : []), { status: 200 });
+  /** A fetch that answers each source from its own function. */
+  const sources = (reg: () => Response, archive: () => Response) =>
+    vi.fn(async (url: string) => (url.startsWith('https://rdap.org/') ? reg() : archive()));
+
+  it('reads the first capture from a CDX answer', () => {
+    expect(firstCapture([['timestamp'], ['20000620191309']])).toBe('2000-06-20T19:13:09.000Z');
+    expect(firstCapture([])).toBeNull();
+    expect(firstCapture([['timestamp'], ['soon']])).toBeNull();
+    expect(firstCapture('nonsense')).toBeNull();
+  });
+
+  it('asks both sources once, with the bare domain, and keeps the answer', async () => {
+    const f = sources(
+      () => rdap('2026-11-20T00:00:00Z'),
+      () => cdx('20261122080000'),
     );
     const now = Date.UTC(2026, 11, 1);
     expect(await lookUpDomain('fresh-test-domain.shop', f as unknown as typeof fetch, now)).toEqual(
-      { created: '2026-11-20T00:00:00.000Z' },
+      { created: '2026-11-20T00:00:00.000Z', firstSeen: '2026-11-22T08:00:00.000Z' },
     );
     await lookUpDomain('fresh-test-domain.shop', f as unknown as typeof fetch, now + 1000);
-    expect(f).toHaveBeenCalledTimes(1);
-    expect(String((f.mock.calls[0] as unknown[])[0])).toBe(
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(f.mock.calls.map((c) => String(c[0])).sort()).toEqual([
       'https://rdap.org/domain/fresh-test-domain.shop',
-    );
+      'https://web.archive.org/cdx/search/cdx?url=fresh-test-domain.shop&limit=1&fl=timestamp&output=json',
+    ]);
     // rdap.org refuses Node's default client; the request names the tool, nothing more.
     const sent = (f.mock.calls[0] as unknown[])[1] as { headers: Record<string, string> };
     expect(sent.headers['User-Agent']).toBe('Tripwire-domain-age/1.0');
-    const missing = vi.fn(async () => new Response('', { status: 404 }));
+  });
+
+  it('treats a 404 and a never-captured site as not known', async () => {
+    const f = sources(
+      () => new Response('', { status: 404 }),
+      () => cdx(null),
+    );
+    expect(await lookUpDomain('gone-test-domain.shop', f as unknown as typeof fetch)).toEqual({
+      created: null,
+      firstSeen: null,
+    });
+  });
+
+  it('one source failing leaves the other; only both failing is an error', async () => {
+    const down = (): Response => new Response('', { status: 503 });
+    const noRegistry = sources(down, () => cdx('20000620191309'));
     expect(
-      await lookUpDomain('gone-test-domain.shop', missing as unknown as typeof fetch, now),
-    ).toEqual({ created: null });
-    const down = vi.fn(async () => new Response('', { status: 503 }));
+      await lookUpDomain('half-a-test-domain.shop', noRegistry as unknown as typeof fetch),
+    ).toEqual({ created: null, firstSeen: '2000-06-20T19:13:09.000Z' });
+    // A half answer is not kept: the next look asks again.
+    await lookUpDomain('half-a-test-domain.shop', noRegistry as unknown as typeof fetch);
+    expect(noRegistry).toHaveBeenCalledTimes(4);
+    const noArchive = sources(() => rdap('1995-08-14T04:00:00Z'), down);
+    expect(
+      await lookUpDomain('half-b-test-domain.shop', noArchive as unknown as typeof fetch),
+    ).toEqual({ created: '1995-08-14T04:00:00.000Z', firstSeen: null });
+    const neither = sources(down, down);
     await expect(
-      lookUpDomain('down-test-domain.shop', down as unknown as typeof fetch, now),
+      lookUpDomain('down-test-domain.shop', neither as unknown as typeof fetch),
     ).rejects.toThrow('RDAP 503');
   });
 
@@ -545,22 +609,87 @@ describe('domain age lookup', () => {
     });
     const ok = vi.fn(
       async () =>
-        new Response(JSON.stringify({ created: '2026-11-20T00:00:00.000Z' }), { status: 200 }),
+        new Response(
+          JSON.stringify({
+            created: '2026-11-20T00:00:00.000Z',
+            firstSeen: '2026-11-22T00:00:00.000Z',
+          }),
+          { status: 200 },
+        ),
     );
-    expect(await callDomainAge('example.shop', ok as unknown as typeof fetch)).toBe(
-      Date.UTC(2026, 10, 20),
-    );
+    expect(await callDomainAge('example.shop', ok as unknown as typeof fetch)).toEqual({
+      created: Date.UTC(2026, 10, 20),
+      firstSeen: Date.UTC(2026, 10, 22),
+    });
     const body = JSON.parse(
       String(((ok.mock.calls[0] as unknown[])[1] as RequestInit).body),
     ) as unknown;
     expect(body).toEqual({ domain: 'example.shop' });
+    // An older proxy answers with the registry date alone.
     const none = vi.fn(
       async () => new Response(JSON.stringify({ created: null }), { status: 200 }),
     );
-    expect(await callDomainAge('example.shop', none as unknown as typeof fetch)).toBeNull();
+    expect(await callDomainAge('example.shop', none as unknown as typeof fetch)).toEqual({
+      created: null,
+      firstSeen: null,
+    });
     const bad = vi.fn(async () => new Response('', { status: 502 }));
     expect(await callDomainAge('example.shop', bad as unknown as typeof fetch)).toBeUndefined();
     expect(await callDomainAge('not a domain', ok as unknown as typeof fetch)).toBeUndefined();
+  });
+
+  // [Ember, 6 Dec 2026] Asked on the buyer's click; on automatic scans only when turned on.
+  describe('when the records are looked up', () => {
+    const now = Date.UTC(2026, 11, 1);
+    const stub = (stored: Record<string, unknown>, reply: unknown) => {
+      const sendMessage = vi.fn(async () => reply);
+      const set = vi.fn(async () => undefined);
+      vi.stubGlobal('chrome', {
+        storage: { local: { get: async () => stored, set } },
+        runtime: { sendMessage },
+      });
+      return { sendMessage, set };
+    };
+    const dates = { created: Date.UTC(2010, 0, 1), firstSeen: Date.UTC(2010, 2, 9) };
+
+    it('looks up when the buyer asked, with the switch off, and keeps both dates', async () => {
+      const { sendMessage, set } = stub({}, dates);
+      const note = await domainAgeNote('www.example.shop', null, true, now);
+      expect(note).toMatchObject({ kind: 'site', level: 'ok', title: 'Registered 16 years ago' });
+      expect(sendMessage).toHaveBeenCalledWith({ type: 'DOMAIN_AGE', domain: 'example.shop' });
+      expect(set).toHaveBeenCalledWith({ [`${AGE_PREFIX}example.shop`]: { ...dates, at: now } });
+    });
+
+    it('does not look up on an automatic scan with the switch off', async () => {
+      const { sendMessage } = stub({}, dates);
+      expect(await domainAgeNote('example.shop', null, false, now)).toBeNull();
+      expect(sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('looks up on an automatic scan with the switch on', async () => {
+      const { sendMessage } = stub({ domainAge: true }, dates);
+      expect((await domainAgeNote('example.shop', null, false, now))?.id).toBe('site-age');
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers from the kept dates within the week, and from the archive alone', async () => {
+      const kept = {
+        [`${AGE_PREFIX}example.shop`]: { created: null, firstSeen: dates.firstSeen, at: now - DAY },
+      };
+      const { sendMessage } = stub(kept, 'unknown');
+      expect((await domainAgeNote('example.shop', null, true, now))?.title).toBe(
+        'First seen on the web in 2010',
+      );
+      expect(sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('shows nothing when nothing could be reached, or on a local address', async () => {
+      const { sendMessage, set } = stub({}, 'unknown');
+      expect(await domainAgeNote('example.shop', null, true, now)).toBeNull();
+      expect(set).not.toHaveBeenCalled();
+      expect(await domainAgeNote('localhost', null, true, now)).toBeNull();
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

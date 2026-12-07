@@ -359,11 +359,14 @@
         <span id="forget-note" aria-live="polite"></span>
       </p>
 
-      <!-- [Ember, 1 Dec 2026] Domain age: off until the shopper turns it on. -->
-      <h2 id="age-h">Site age</h2>
+      <!-- [Ember, 1 Dec 2026] Domain age. [Ember, 6 Dec 2026] Now the public records:
+           asked on the buyer's click; this switch adds automatic scans. -->
+      <h2 id="age-h">Public records</h2>
       <section class="group" aria-labelledby="age-h">
         <div class="cell">
-          <label id="domain-age-label" for="domain-age">Check how old a site is</label>
+          <label id="domain-age-label" for="domain-age"
+            >Check public records on automatic scans</label
+          >
           <button
             type="button"
             role="switch"
@@ -377,9 +380,9 @@
         </div>
       </section>
       <p class="footnote">
-        Most fake shops are weeks old. When this is on, Tripwire sends the site's name (such as
-        example.shop, never the page or anything on it) through your Tripwire proxy to the public
-        domain registry, and keeps the answer on this computer for a week.
+        When you click the Tripwire button it checks when the site's address was registered and when
+        the site was first seen on the web, sending only the site's name (such as example.shop).
+        Turn this on to do the same on automatic scans.
       </p>
 
       <!-- [Ember, 1 Dec 2026] Scan history: every site checked, on this computer only. -->

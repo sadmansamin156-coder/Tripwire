@@ -1606,7 +1606,10 @@ test.describe('protection', () => {
     await expect(row.locator('.conf')).toHaveText('High');
   });
 
-  test('domain age: only when turned on, from the kept answer', async ({
+  // [Ember, 6 Dec 2026] The public records are asked on the buyer's click, no switch
+  // needed. The suite's proxy answers "unavailable" (PUBLIC_RECORDS=off), so nothing is
+  // shown until an answer is kept on the device.
+  test('public records: on the click, from the kept answer; nothing when unreachable', async ({
     page,
     worker,
     context,
@@ -1620,8 +1623,11 @@ test.describe('protection', () => {
     await expect(page.locator('tripwire-root')).toHaveCount(0); // slid out
     await worker.evaluate(() =>
       chrome.storage.local.set({
-        domainAge: true,
-        'tripwire_age_nike-deals.shop': { created: Date.now() - 20 * 86_400_000, at: Date.now() },
+        'tripwire_age_nike-deals.shop': {
+          created: Date.now() - 20 * 86_400_000,
+          firstSeen: Date.now() - 18 * 86_400_000,
+          at: Date.now(),
+        },
       }),
     );
     await clickToolbar(worker);
@@ -1629,13 +1635,7 @@ test.describe('protection', () => {
     const age = panel(page).safety.filter({ hasText: 'This address is 20 days old' });
     await expect(age).toHaveCount(1);
     await expect(age).toHaveAttribute('data-level', 'warning');
-    // Turned off again: gone on the next look.
-    await panel(page).close.click();
-    await expect(page.locator('tripwire-root')).toHaveCount(0);
-    await worker.evaluate(() => chrome.storage.local.set({ domainAge: false }));
-    await clickToolbar(worker);
-    await waitForFinal(page);
-    await expect(panel(page).safety.filter({ hasText: 'days old' })).toHaveCount(0);
+    await expect(age).toContainText('First seen on the web');
   });
 
   test('settings: the sites checked, searched and exported', async ({ page, worker, context }) => {

@@ -168,15 +168,28 @@ export function domainUrl(classifyUrl: string): string {
   return swapped !== classifyUrl ? swapped : `${classifyUrl.replace(/\/$/, '')}/domain`;
 }
 
-const DomainSchema = z.object({ created: z.string().nullable() });
+const DomainSchema = z.object({
+  created: z.string().nullable(),
+  firstSeen: z.string().nullable().optional(),
+});
 
-/** When the domain was registered (ms), null when the registry does not say, or
- *  undefined when the proxy or the registry could not be reached. Sends the bare
- *  domain only, and only when the shopper turned the lookup on. */
+export interface DomainDates {
+  created: number | null;
+  firstSeen: number | null;
+}
+
+const toTime = (iso: string | null | undefined): number | null => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? null : t;
+};
+
+/** When the domain was registered and when the site was first seen on the web (ms),
+ *  each null when its source does not say; undefined when the proxy or both sources
+ *  could not be reached. Sends the bare domain only. */
 export async function callDomainAge(
   domain: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<number | null | undefined> {
+): Promise<DomainDates | undefined> {
   if (!/^[a-z0-9.-]+\.[a-z0-9-]+$/.test(domain)) return undefined;
   const controller = new AbortController();
   const timer = setTimeout(() => {
@@ -192,9 +205,7 @@ export async function callDomainAge(
     if (!response.ok) return undefined;
     const parsed = DomainSchema.safeParse(await response.json());
     if (!parsed.success) return undefined;
-    if (parsed.data.created === null) return null;
-    const t = Date.parse(parsed.data.created);
-    return Number.isNaN(t) ? undefined : t;
+    return { created: toTime(parsed.data.created), firstSeen: toTime(parsed.data.firstSeen) };
   } catch {
     return undefined;
   } finally {

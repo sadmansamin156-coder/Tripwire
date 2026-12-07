@@ -100,6 +100,21 @@ describe('brief – Site', () => {
     });
   });
 
+  // [Ember, 6 Dec 2026] The registry's date is the one line a shop cannot write itself.
+  it('clear: the registry line comes before any other reassurance', () => {
+    expect(
+      row(
+        {
+          safety: [
+            { level: 'ok', kind: 'pay', title: 'Card details go to Stripe', id: 'pay-known' },
+            { level: 'ok', kind: 'site', title: 'Registered 16 years ago', id: 'site-age' },
+          ],
+        },
+        'site',
+      ),
+    ).toMatchObject({ state: 'clear', line: 'Registered 16 years ago' });
+  });
+
   it('a price-history note belongs to Price, not Site', () => {
     const r = row(
       { safety: [{ level: 'caution', kind: 'price', title: 'Up from $40.00 to $49.00' }] },

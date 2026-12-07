@@ -21,7 +21,7 @@ export default defineConfig({
       command: 'node scripts/build-proxy.mjs && node proxy/dist/server.js',
       port: 3001,
       reuseExistingServer: false,
-      env: { GRANITE_BACKEND: 'mock', PORT: '3001', TRIPWIRE_EXTENSION_ID: 'imaapgefbdbjbkedeilpafodfgkigcag' },
+      env: { GRANITE_BACKEND: 'mock', PUBLIC_RECORDS: 'off', PORT: '3001', TRIPWIRE_EXTENSION_ID: 'imaapgefbdbjbkedeilpafodfgkigcag' },
     },
   ],
 });

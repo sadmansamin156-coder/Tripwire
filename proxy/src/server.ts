@@ -169,6 +169,8 @@ const server = http.createServer((req, res) => {
           return;
         }
         try {
+          // [Ember, 6 Dec 2026] The test suite must not call the registry or the archive.
+          if (process.env.PUBLIC_RECORDS === 'off') throw new Error('Public records are off');
           sendJson(res, 200, await lookUpDomain(asked.data.domain), cors);
         } catch {
           sendJson(res, 502, { error: 'Registry unavailable' }, cors);

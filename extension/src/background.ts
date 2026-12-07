@@ -96,7 +96,7 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
   if (message.type === 'DOMAIN_AGE') {
     // undefined cannot cross the message channel: "unknown" stands for it.
     void callDomainAge(message.domain).then((t) => {
-      sendResponse(t === undefined ? 'unknown' : t);
+      sendResponse(t ?? 'unknown');
     });
     return true;
   }

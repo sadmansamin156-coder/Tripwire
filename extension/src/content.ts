@@ -653,10 +653,11 @@ async function addVerdict(token: number): Promise<void> {
   render(false);
 }
 
-/** Looks up the domain's age (only when the shopper turned it on) and adds the note. */
+/** Looks up the public records and adds the note: always on the buyer's click, on an
+ *  automatic scan only when the shopper turned that on. */
 async function addDomainAge(token: number): Promise<void> {
   if (checksOff.has('site') || !current) return;
-  const note = await domainAgeNote(location.hostname, current.since);
+  const note = await domainAgeNote(location.hostname, current.since, !autoRun);
   const scan = latestScan(); // the scan may have changed while the registry answered
   if (!note || token !== scanToken || !isPanelOpen() || !scan) return;
   current = {

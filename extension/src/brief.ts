@@ -24,6 +24,7 @@ export interface BriefInput {
     level: 'warning' | 'caution' | 'info' | 'ok';
     kind: 'site' | 'pay' | 'price';
     title: string;
+    id?: string;
   }[];
   trackers: { kind: TrackerKind; company: string }[];
   beforeConsent: boolean;
@@ -54,7 +55,10 @@ function siteRow(input: BriefInput): BriefRow {
   if (warning) return row('warning', warning.title);
   const caution = notes.find((n) => n.level === 'caution');
   if (caution) return row('note', caution.title);
-  const ok = notes.find((n) => n.level === 'ok');
+  // The registry's date first: it is the one reassurance a shop cannot write for itself.
+  const ok =
+    notes.find((n) => n.level === 'ok' && n.id === 'site-age') ??
+    notes.find((n) => n.level === 'ok');
   return row('clear', ok ? ok.title : 'Nothing odd about this address');
 }
 

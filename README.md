@@ -102,7 +102,7 @@ The panel lives in a closed Shadow DOM, so no site's styles can reach it. It fol
 - **Sent to Granite:** short snippets of suspect text (at most 280 characters each), nearby heading text, and the facts Tripwire measured, such as a contrast ratio.
 - **Never sent:** what you type into forms, page addresses, cookies, or the full page. Sensitive fields are skipped before anything leaves the page. The tracker list, the review check and the claims remembered across visits stay on your device.
 - **The report:** only the measured facts go to Granite for the summary. The report itself, with its screenshot, is built on your device and sent by you, if you choose.
-- **Only if you turn it on:** "Check how old a site is" sends the site's name alone (such as `example.shop`, never the page) through your proxy to the public domain registry.
+- **When you click the Tripwire button:** the site's name alone (such as `example.shop`, never the page) goes through your proxy to the public domain registry and the Internet Archive, to learn when the address was registered and when the site was first seen. Automatic scans do this only if you turn on "Check public records on automatic scans".
 - **When it runs:** when you click. If you turn on "Scan pages as they open", also as each page loads, except sign-in pages.
 - No key lives in the extension. A watsonx.ai key, if used, stays in the proxy's `proxy/.env`, which git ignores.
 

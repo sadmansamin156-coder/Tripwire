@@ -14,7 +14,7 @@
 import { moneyIn } from './pricing.js';
 import { hiddenByMarkup } from '../visibility.js';
 
-/** Domain ages looked up (only with "Check how old a site is" on), kept for a week. */
+/** The public records looked up for a site (registered, first seen), kept for a week. */
 export const AGE_PREFIX = 'tripwire_age_';
 
 export type SafetyLevel = 'warning' | 'caution' | 'info' | 'ok';
@@ -760,41 +760,65 @@ function listWords(words: string[]): string {
 
 const DAY = 86_400_000;
 
-/** The note for a domain registered on `created` (ms), beside any "since" claim. */
-export function ageNote(created: number, now: number, since: number | null): SafetyNote {
-  const days = Math.max(0, Math.floor((now - created) / DAY));
-  const date = new Date(created);
-  const when = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const regYear = date.getUTCFullYear();
-  if (since !== null && since < regYear - 1) {
-    return {
-      id: 'site-age',
-      level: 'warning',
-      title: `Says it began in ${String(since)}; its address was registered in ${String(regYear)}`,
-      line: `The domain was registered on ${when}. A business can move address, but a story older than its site is worth checking.`,
-      els: [],
-    };
-  }
-  if (days < 90) {
-    return {
-      id: 'site-age',
-      level: 'warning',
-      title: `This address is ${days < 2 ? 'a day' : `${String(days)} days`} old`,
-      line: `It was registered on ${when}. Most fake shops are only weeks old when they take their first orders.`,
-      els: [],
-    };
-  }
-  const years = Math.floor(days / 365);
-  return {
+/** [Ember, 6 Dec 2026] The note from the public records: the address registered on
+ *  `created`, the site first saved by the Internet Archive on `firstSeen` (ms, each null
+ *  when its source does not say), beside any "since" claim on the page. Null when
+ *  neither date is known. */
+export function ageNote(
+  created: number | null,
+  now: number,
+  since: number | null,
+  firstSeen: number | null,
+): SafetyNote | null {
+  const earliest = Math.min(created ?? Infinity, firstSeen ?? Infinity);
+  if (earliest === Infinity) return null;
+  const long = (t: number): string =>
+    new Date(t).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  const seen =
+    firstSeen === null
+      ? ''
+      : ` First seen on the web ${new Date(firstSeen).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}.`;
+  const registered = created === null ? '' : `It was registered on ${long(created)}.`;
+  const note = (level: SafetyNote['level'], title: string, tail = ''): SafetyNote => ({
     id: 'site-age',
-    level: days < 365 ? 'caution' : 'ok',
-    title:
-      days < 365
-        ? `This address is ${String(Math.floor(days / 30))} months old`
-        : `This address is ${years === 1 ? 'a year' : `${String(years)} years`} old`,
-    line: `It was registered on ${when}.`,
+    level,
+    title,
+    line: `${registered}${seen}${tail}`.trim(),
     els: [],
-  };
+  });
+  const year = new Date(earliest).getUTCFullYear();
+  const daysSince = (t: number): number => Math.max(0, Math.floor((now - t) / DAY));
+  // An old firm on a young address is the fake shop's story. An old firm on an old
+  // address (the web is younger than most "since" years) is ordinary, and is not flagged.
+  if (since !== null && since < year - 2 && daysSince(earliest) < 3 * 365)
+    return note(
+      'warning',
+      `Says 'since ${String(since)}', but the address dates from ${String(year)}`,
+      ' A business can move address, but a story older than its site is worth checking.',
+    );
+  // The archive alone cannot show that a site is new: it may simply have come late.
+  if (created === null)
+    return note(
+      daysSince(earliest) < 365 ? 'info' : 'ok',
+      `First seen on the web in ${String(year)}`,
+    );
+  // The address's own age is the registry's: a lapsed name bought again is new again.
+  const days = daysSince(created);
+  if (days < 90)
+    return note(
+      'warning',
+      `This address is ${days < 2 ? 'a day' : `${String(days)} days`} old`,
+      ' Most fake shops are only weeks old when they take their first orders.',
+    );
+  if (days < 365)
+    return note('caution', `This address is ${String(Math.floor(days / 30))} months old`);
+  const years = Math.floor(days / 365);
+  return note('ok', `Registered ${years === 1 ? 'a year' : `${String(years)} years`} ago`);
 }
 
 /** Warnings first, then cautions, information and reassurance. */

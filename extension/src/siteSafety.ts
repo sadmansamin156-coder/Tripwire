@@ -115,11 +115,16 @@ function productPhoto(doc: Document): string | null {
 
 const AGE_TTL = 7 * 86_400_000;
 
-/** The domain's age as a note, when the shopper turned the lookup on. Looked up once a
- *  week at most; the answer is kept on this device. Null when off, local, or unknown. */
+const time = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+
+/** The public records as a note: when the address was registered and when the site was
+ *  first seen on the web. Looked up when the buyer asked (the toolbar click), or on an
+ *  automatic scan when the switch is on; once a week at most, the answer kept on this
+ *  device. Null when not asked for, local, or unknown. */
 export async function domainAgeNote(
   host: string,
   since: number | null,
+  asked: boolean,
   now: number = Date.now(),
 ): Promise<KindedNote | null> {
   const h = host.toLowerCase().replace(/^www\./, '');
@@ -128,24 +133,28 @@ export async function domainAgeNote(
   const key = `${AGE_PREFIX}${domain}`;
   try {
     const stored = await chrome.storage.local.get(['domainAge', key]);
-    if (stored.domainAge !== true) return null;
-    const cached = stored[key] as { created?: unknown; at?: unknown } | undefined;
-    let created: number | null;
-    if (cached && typeof cached.at === 'number' && now - cached.at < AGE_TTL) {
-      created = typeof cached.created === 'number' ? cached.created : null;
-    } else {
-      // The worker answers a time, null (the registry does not say) or "unknown".
+    if (!asked && stored.domainAge !== true) return null;
+    interface Dates {
+      created?: unknown;
+      firstSeen?: unknown;
+      at?: unknown;
+    }
+    let dates = stored[key] as Dates | undefined;
+    if (!dates || typeof dates.at !== 'number' || now - dates.at >= AGE_TTL) {
+      // The worker answers the two dates, or "unknown" when nothing could be reached.
       const reply: unknown = await chrome.runtime.sendMessage({
         type: 'DOMAIN_AGE',
         domain,
       } satisfies ExtensionMessage);
-      if (typeof reply === 'number') created = reply;
-      else if (reply === null) created = null;
-      else return null;
-      await chrome.storage.local.set({ [key]: { created, at: now } });
+      if (typeof reply !== 'object' || reply === null) return null;
+      dates = reply;
+      await chrome.storage.local.set({
+        [key]: { created: time(dates.created), firstSeen: time(dates.firstSeen), at: now },
+      });
     }
-    if (created === null || created > now) return null;
-    return { ...ageNote(created, now, since), kind: 'site' };
+    const past = (t: number | null): number | null => (t !== null && t <= now ? t : null);
+    const note = ageNote(past(time(dates.created)), now, since, past(time(dates.firstSeen)));
+    return note && { ...note, kind: 'site' };
   } catch {
     return null;
   }

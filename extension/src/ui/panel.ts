@@ -22,6 +22,11 @@ import type { SiteTrend } from '../siteHistory.js';
 import { formatDay } from '../proof/history.js';
 import { REPORT_CSS, type StarData } from '../report.js';
 import { calmSummary, type BriefRow } from '../brief.js';
+
+/** [Ember, 6 Dec 2026] The motion tokens as the script needs them; tokens.css holds the
+ *  same three lengths and the same curve. Anything timed here is one of these. */
+const MS = { fast: 150, base: 260, spring: 520 } as const;
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 import { renderSettings } from './settingsView.js';
 import type { BuyersView } from '../buyers.js';
 
@@ -203,7 +208,7 @@ ${REPORT_CSS}
   width: 360px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px);
   display: flex; flex-direction: column;
   color: var(--tw-label);
-  font-family: var(--tw-font); font-size: 13px; line-height: 1.35;
+  font-family: var(--tw-font); font-size: var(--tw-size-body); line-height: 1.35;
   -webkit-font-smoothing: antialiased;
   background: var(--tw-surface);
   -webkit-backdrop-filter: blur(30px) saturate(180%);
@@ -220,23 +225,23 @@ ${REPORT_CSS}
 }
 .panel.enter {
   transform: scale(0.96); opacity: 0;
-  clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round 22px);
+  clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round var(--tw-radius-panel));
 }
 .panel.live {
-  transition: transform var(--tw-dur-enter) var(--tw-spring),
-    clip-path 520ms var(--tw-spring), opacity 160ms var(--tw-ease-out);
+  transition: transform var(--tw-dur-spring) var(--tw-spring),
+    clip-path var(--tw-dur-spring) var(--tw-spring), opacity var(--tw-dur-fast) var(--tw-ease-out);
 }
 .panel.exit {
   transform: scale(0.98); opacity: 0;
-  clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round 22px);
-  transition: transform var(--tw-dur-exit) ease-out, clip-path var(--tw-dur-exit) var(--tw-ease-out),
-    opacity var(--tw-dur-exit) ease-in;
+  clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round var(--tw-radius-panel));
+  transition: transform var(--tw-dur) ease-out, clip-path var(--tw-dur) var(--tw-ease-out),
+    opacity var(--tw-dur) ease-in;
 }
 /* Labels that change crossfade with scale and blur (motion rule 3) from their start. */
 .band, .summary, .credit { transform-origin: left center; }
 
 /* Header */
-.header { display: flex; align-items: center; gap: 8px; padding: 14px 12px 6px 16px; min-height: 44px; }
+.header { display: flex; align-items: center; gap: var(--tw-s4); padding: var(--tw-s7) var(--tw-s6) var(--tw-s3) var(--tw-s8); min-height: 44px; }
 .mark { flex: none; width: 18px; height: 18px; color: var(--tw-label); }
 .mark .wire { color: var(--tw-red); }
 .name { font-size: var(--tw-size-title); font-weight: 600; letter-spacing: -0.01em; }
@@ -261,25 +266,25 @@ ${REPORT_CSS}
 .shrink:active { transform: scale(0.95); }
 .pill {
   position: absolute; top: 0; right: 0; z-index: 3; height: 44px;
-  display: flex; align-items: center; gap: 8px; padding: 0 16px 0 14px;
-  border: 0; border-radius: 22px; background: none; color: var(--tw-label);
+  display: flex; align-items: center; gap: var(--tw-s4); padding: 0 var(--tw-s8) 0 var(--tw-s7);
+  border: 0; border-radius: var(--tw-radius-capsule); background: none; color: var(--tw-label);
   font: 600 13px/1 var(--tw-font); white-space: nowrap; cursor: pointer;
-  opacity: 0; pointer-events: none; transition: opacity 120ms var(--tw-ease-out);
+  opacity: 0; pointer-events: none; transition: opacity var(--tw-dur-fast) var(--tw-ease-out);
 }
 .pill .mark { width: 16px; height: 16px; }
-.pill .p-score { font-size: 15px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.pill .p-score { font-size: var(--tw-size-title); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .pill .p-band { font-weight: 500; color: var(--tw-label-2); }
 .pill .p-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tw-green); }
 .pill[data-band='some_pressure'] .p-dot { background: var(--tw-amber); }
 .pill[data-band='manipulative'] .p-dot { background: var(--tw-red); }
 .pill:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: -4px; }
 .pill:active { transform: scale(0.97); }
-.panel.mini { clip-path: inset(0 0 calc(100% - 44px) calc(100% - var(--pill-w, 168px)) round 22px); }
-.panel.mini > :not(.pill) { opacity: 0; transition: opacity 120ms var(--tw-ease-out); }
-.panel.mini .pill { opacity: 1; pointer-events: auto; transition: opacity 200ms var(--tw-ease-out) 140ms; }
+.panel.mini { clip-path: inset(0 0 calc(100% - 44px) calc(100% - var(--pill-w, 168px)) round var(--tw-radius-panel)); }
+.panel.mini > :not(.pill) { opacity: 0; transition: opacity var(--tw-dur-fast) var(--tw-ease-out); }
+.panel.mini .pill { opacity: 1; pointer-events: auto; transition: opacity var(--tw-dur) var(--tw-ease-out) var(--tw-dur-fast); }
 
 /* Score */
-.score { display: flex; align-items: center; gap: 16px; padding: 10px 16px 16px; }
+.score { display: flex; align-items: center; gap: var(--tw-s8); padding: var(--tw-s5) var(--tw-s8) var(--tw-s8); }
 .ring { position: relative; flex: none; width: 104px; height: 104px; }
 .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .ring .track { stroke: var(--tw-fill-2); }
@@ -298,7 +303,7 @@ ${REPORT_CSS}
 .slots { display: flex; letter-spacing: 0; }
 .slot {
   position: relative; width: 1ch; height: 1em; overflow: hidden;
-  transition: width 360ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease-out;
+  transition: width var(--tw-dur) var(--tw-ease-out), opacity var(--tw-dur) ease-out;
 }
 .slot.off { width: 0; opacity: 0; }
 .slot + .slot { margin-left: -0.04em; }
@@ -308,11 +313,11 @@ ${REPORT_CSS}
 }
 .reel {
   display: block; transform: translateY(calc(var(--d, 0) * -1em));
-  transition: transform var(--roll, 0ms) cubic-bezier(0.32, 0.72, 0, 1) var(--lag, 0ms);
+  transition: transform var(--roll, 0ms) var(--tw-ease-out) var(--lag, 0ms);
   will-change: transform;
 }
 .reel::before { content: '0\\A 1\\A 2\\A 3\\A 4\\A 5\\A 6\\A 7\\A 8\\A 9'; white-space: pre; display: block; line-height: 1em; }
-.verdict { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.verdict { min-width: 0; display: flex; flex-direction: column; gap: var(--tw-s1); }
 .band { font-size: var(--tw-size-title); font-weight: 600; letter-spacing: -0.01em; }
 .summary { color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
 
@@ -320,7 +325,7 @@ ${REPORT_CSS}
    the one thing the buyer came for, so it is set a size above the rows; two lines are
    kept for it from the start, so nothing below moves when it arrives. */
 .verdict-line {
-  flex: none; margin: 0; padding: 0 16px 14px; min-height: calc(2 * 1.35em + 14px);
+  flex: none; margin: 0; padding: 0 var(--tw-s8) var(--tw-s7); min-height: calc(2 * 1.35em + 14px);
   font-size: var(--tw-size-title); font-weight: 500; line-height: 1.35; letter-spacing: -0.01em;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
@@ -328,17 +333,17 @@ ${REPORT_CSS}
 /* Body */
 .scroll {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: 0 16px 12px;
+  padding: 0 var(--tw-s8) var(--tw-s6);
 }
 /* [Ember] Rubber band past the list's ends (motion rule 4): the content moves, the
    scroller's own clip stays put, so nothing escapes the panel. */
-.scroll > * { transform: translateY(var(--rb, 0px)); }
+.scroll > *, .more-body > * { transform: translateY(var(--rb, 0px)); }
 .group { position: relative; background: var(--tw-group); border-radius: var(--tw-radius-inner); }
 /* Stage the focus (motion rule 6): the row in focus stays, its siblings step back. */
 .group.staged .row:not(.hot) { opacity: 0.55; }
 .row {
-  position: relative; display: flex; gap: 10px; width: 100%; text-align: left;
-  padding: 12px 14px; border: 0; margin: 0; background: none; color: inherit;
+  position: relative; display: flex; gap: var(--tw-s5); width: 100%; text-align: left;
+  padding: var(--tw-s6) var(--tw-s7); border: 0; margin: 0; background: none; color: inherit;
   font: inherit; cursor: pointer; border-radius: 0;
   -webkit-tap-highlight-color: transparent;
 }
@@ -350,35 +355,35 @@ ${REPORT_CSS}
 }
 .row::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit;
-  background: var(--tw-fill); opacity: 0; transition: opacity 120ms ease-out;
+  background: var(--tw-fill); opacity: 0; transition: opacity var(--tw-dur-fast) ease-out;
 }
 .row:hover::after, .row.hot::after { opacity: 1; }
 .row > * { position: relative; z-index: 1; }
 .num {
   flex: none; width: 20px; height: 20px; border-radius: 50%; margin-top: 0;
   background: var(--tw-red); color: #fff;
-  font-size: 11px; font-weight: 600; line-height: 20px; text-align: center;
+  font-size: var(--tw-size-meta); font-weight: 600; line-height: 20px; text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.head { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--tw-s1); }
+.head { display: flex; align-items: center; gap: var(--tw-s3); min-height: 20px; }
 .icon { flex: none; display: grid; color: var(--tw-label-2); }
-.title { flex: 1; min-width: 0; font-size: var(--tw-size-row-title); font-weight: 600; }
+.title { flex: 1; min-width: 0; font-size: var(--tw-size-body); font-weight: 600; }
 .conf { flex: none; font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); }
-.expl { font-size: var(--tw-size-row-body); color: var(--tw-label-2); }
+.expl { font-size: var(--tw-size-body); color: var(--tw-label-2); }
 /* [Ember, 6 Dec 2026] What a proof measured, in sight under the explanation. */
-.note { margin-top: 2px; font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
+.note { margin-top: var(--tw-s1); font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
 .note:empty { display: none; }
 /* Three findings show; "Show all" opens the same list in place. */
 .row.over { display: none; }
-.all { display: block; margin: 10px auto 4px; font-size: 12px; } /* 4px below: its 44 pt target clears the scroll edge now that it ends the view */
+.all { display: block; margin: var(--tw-s5) auto var(--tw-s2); font-size: var(--tw-size-small); } /* 4px below: its 44 pt target clears the scroll edge now that it ends the view */
 
 /* [Ember, 6 Dec 2026] The instrument (Sir: "the whole panel", direction "Instrument").
    One trace runs across the face, a channel for each answer: flat where the answer is
    clear, a swell at a note, a burst where the site tripped something. Colour is kept
    for signal alone: the housing, the type and the controls are bone on graphite, so
    green, amber and red are only ever a reading. */
-.strip { flex: none; position: relative; margin: 0 16px 14px; }
+.strip { flex: none; position: relative; margin: 0 var(--tw-s8) var(--tw-s7); }
 .strip::before {
   content: ''; position: absolute; inset: 0 0 auto; height: 44px; pointer-events: none;
   background: radial-gradient(circle, rgba(235, 235, 245, 0.2) 0.6px, transparent 0.9px) 0 1px / 12px 10px;
@@ -391,31 +396,31 @@ ${REPORT_CSS}
 .trace .t-note { stroke: var(--tw-label); }
 .trace .t-warning { stroke: var(--tw-red); stroke-width: 1.75; filter: drop-shadow(0 0 4px var(--tw-red)); }
 .trace .t-idle { stroke: rgba(235, 235, 245, 0.2); }
-.strip-labels { display: flex; margin-top: 5px; }
+.strip-labels { display: flex; margin-top: var(--tw-s2); }
 .strip-labels span { flex: 1; min-width: 0; text-align: center; font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); }
 .strip-labels [data-state='note'] { color: var(--tw-label); }
 .strip-labels [data-state='warning'] { color: var(--tw-red); }
 /* While the page is read, a pulse runs the line. */
 .strip.reading::after {
-  content: ''; position: absolute; top: 25.25px; left: 0; width: 44px; height: 1.5px; border-radius: 1px;
+  content: ''; position: absolute; top: 25.25px; left: 0; width: 44px; height: 1.5px; border-radius: var(--tw-radius-capsule);
   background: linear-gradient(90deg, transparent, var(--tw-label));
-  animation: tw-sweep 1.25s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: tw-sweep var(--tw-dur-loop) cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 @keyframes tw-sweep { from { transform: translateX(0); opacity: 0; } 15%, 85% { opacity: 1; } to { transform: translateX(284px); opacity: 0; } }
 
 /* The answers under the trace: the label is the question, the line the answer, and the
    mark is that channel's own piece of the trace. A clear answer sits back in the
    secondary colour; a note or a warning comes forward. */
-.brief { margin: 0 -8px 10px; }
+.brief { margin: 0 calc(-1 * var(--tw-s4)) var(--tw-s5); }
 .brief-row {
-  position: relative; display: flex; align-items: flex-start; gap: 10px; width: 100%;
-  min-height: 44px; padding: 13px 8px; border: 0; margin: 0; border-radius: 10px;
+  position: relative; display: flex; align-items: flex-start; gap: var(--tw-s5); width: 100%;
+  min-height: 44px; padding: var(--tw-s6) var(--tw-s4); border: 0; margin: 0; border-radius: var(--tw-radius-row);
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .brief-row::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit;
-  background: var(--tw-fill); opacity: 0; transition: opacity 120ms ease-out;
+  background: var(--tw-fill); opacity: 0; transition: opacity var(--tw-dur-fast) ease-out;
 }
 .brief-row:hover::after { opacity: 1; }
 .brief-row > * { position: relative; z-index: 1; }
@@ -433,12 +438,12 @@ ${REPORT_CSS}
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .brief-row:not([data-state='clear']) .b-line { color: var(--tw-label); }
-.b-go { flex: none; margin-top: 4px; color: var(--tw-label-2); opacity: 0.35; transition: opacity 120ms ease-out; }
+.b-go { flex: none; margin-top: var(--tw-s2); color: var(--tw-label-2); opacity: 0.35; transition: opacity var(--tw-dur-fast) ease-out; }
 .brief-row:hover .b-go, .brief-row:focus-visible .b-go { opacity: 0.9; }
-.b-ph { height: 44px; align-items: center; padding: 0 8px; }
-.b-ph .dot { width: 18px; height: 3px; border-radius: 1.5px; }
+.b-ph { height: 44px; align-items: center; padding: 0 var(--tw-s4); }
+.b-ph .dot { width: 18px; height: 3px; border-radius: var(--tw-radius-capsule); }
 .b-ph .bar.short { width: 48px; }
-.b-ph .bar.long { width: 46%; height: 10px; margin-left: 14px; }
+.b-ph .bar.long { width: 46%; height: 10px; margin-left: var(--tw-s7); }
 
 /* Rows arrive (§7.4). [Ember] Each row takes its skeleton's place and is revealed by
    a mask wiping down on the chrome spring, while the skeleton blurs away on top of it
@@ -446,18 +451,18 @@ ${REPORT_CSS}
 .row.enter { clip-path: inset(0 0 100% 0); opacity: 0; }
 .row.live {
   clip-path: inset(0 0 0 0);
-  transition: clip-path 460ms var(--tw-spring), opacity 140ms ease-out;
+  transition: clip-path var(--tw-dur-spring) var(--tw-spring), opacity var(--tw-dur-fast) ease-out;
 }
-.row.leave { opacity: 0; transition: opacity 150ms ease-out; }
+.row.leave { opacity: 0; transition: opacity var(--tw-dur-fast) ease-out; }
 .ph.leave {
   position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
   opacity: 0; filter: blur(3px);
-  transition: opacity 220ms ease-out, filter 220ms ease-out;
+  transition: opacity var(--tw-dur) ease-out, filter var(--tw-dur) ease-out;
 }
 
 /* Press feedback (§7.4) */
 .row, .close, .text-btn, .tinted, .brief-row {
-  transition: transform 160ms var(--tw-ease-out), opacity 180ms var(--tw-ease-out);
+  transition: transform var(--tw-dur-fast) var(--tw-ease-out), opacity var(--tw-dur-fast) var(--tw-ease-out);
 }
 .row:active, .close:active, .text-btn:active, .tinted:active {
   transform: scale(0.97); transition-duration: 0ms;
@@ -472,37 +477,37 @@ ${REPORT_CSS}
 
 /* [Ember, 30 Nov 2026] Deal maths: an inset-grouped section of its own. */
 .sect {
-  margin: 16px 14px 6px; font-size: var(--tw-size-meta); font-weight: 400;
+  margin: var(--tw-s8) var(--tw-s7) var(--tw-s3); font-size: var(--tw-size-meta); font-weight: 400;
   color: var(--tw-label-2);
 }
-.deals .row { gap: 8px; }
+.deals .row { gap: var(--tw-s4); }
 .deals .row + .row::before { left: 38px; }
-.deals .icon { margin-top: 2px; align-self: flex-start; }
+.deals .icon { margin-top: var(--tw-s1); align-self: flex-start; }
 .deals .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* [Ember, 1 Dec 2026] Trackers: information, not controls, so no hover or press. */
-.trackers .row { gap: 8px; cursor: default; }
+.trackers .row { gap: var(--tw-s4); cursor: default; }
 .trackers .row + .row::before { left: 38px; }
 .trackers .row::after { display: none; }
 .trackers .row:active { transform: none; }
-.trackers .icon { margin-top: 2px; align-self: flex-start; }
-.trk-foot, .foot { margin: 6px 14px 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
+.trackers .icon { margin-top: var(--tw-s1); align-self: flex-start; }
+.trk-foot, .foot { margin: var(--tw-s3) var(--tw-s7) 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
 /* [Ember, 1 Dec 2026] Review check: rows that take the shopper to the reviews. */
-:is(.reviews, .dlv, .stated) .row { gap: 8px; }
+:is(.reviews, .dlv, .stated) .row { gap: var(--tw-s4); }
 :is(.reviews, .dlv, .stated) .row + .row::before { left: 38px; }
-:is(.reviews, .dlv, .stated) .icon { margin-top: 2px; align-self: flex-start; }
+:is(.reviews, .dlv, .stated) .icon { margin-top: var(--tw-s1); align-self: flex-start; }
 :is(.reviews, .dlv, .stated) .conf { color: var(--tw-accent); }
 /* "After you pressed Reject": facts, like the tracker list. */
-.reject .row { gap: 8px; cursor: default; }
+.reject .row { gap: var(--tw-s4); cursor: default; }
 .reject .row + .row::before { left: 38px; }
 .reject .row::after { display: none; }
 .reject .row:active { transform: none; }
-.reject .icon { margin-top: 2px; align-self: flex-start; }
+.reject .icon { margin-top: var(--tw-s1); align-self: flex-start; }
 .reject .icon.ok { color: var(--tw-green); }
 .reject .icon.hit { color: var(--tw-red); }
 .reject .row.watch { overflow: hidden; }
 .reject .row.watch::after {
   display: block; opacity: 1; background: linear-gradient(100deg, transparent 20%, var(--tw-sheen) 50%, transparent 80%);
-  transform: translateX(-100%); animation: sheen 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform: translateX(-100%); animation: sheen var(--tw-dur-loop) cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 /* [Ember, 1 Dec 2026] Analytics: one chart per
@@ -512,8 +517,8 @@ ${REPORT_CSS}
   --rp-bar: var(--tw-accent); --rp-line: var(--tw-separator); --rp-ink: var(--tw-label); --rp-ink-2: var(--tw-label-2);
   --rp-fill: var(--tw-fill); --rp-num: var(--tw-red); --rp-accent: var(--tw-accent); --rp-accent-fill: var(--tw-accent-tint);
 }
-.card { padding: 12px 14px; background: var(--tw-group); border-radius: var(--tw-radius-inner); font-size: 12px; }
-.card + .group { margin-top: 8px; }
+.card { padding: var(--tw-s6) var(--tw-s7); background: var(--tw-group); border-radius: var(--tw-radius-inner); font-size: var(--tw-size-small); }
+.card + .group { margin-top: var(--tw-s4); }
 .card .ch-note { font-size: var(--tw-size-meta); }
 
 /* [Ember, 6 Dec 2026] One switch for the panel's three views. The panel carries
@@ -524,57 +529,60 @@ ${REPORT_CSS}
 
 /* The More view: pushed over the first view, as the report sheet is. */
 .more-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.more-body { flex: 1; min-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 14px; }
+.more-body { flex: 1; min-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--tw-s8) var(--tw-s7); }
 /* [Ember, 6 Dec 2026] The sections under More: a ruled list, each row a title, a count
    and the brief's line; the chevron turns and the body opens to its own height. */
 .panel { interpolate-size: allow-keywords; }
 .sec + .sec { border-top: 0.5px solid var(--tw-separator); }
 .sec > summary {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; column-gap: 8px; row-gap: 2px;
-  min-height: 44px; padding: 11px 0; box-sizing: border-box; list-style: none; cursor: pointer;
-  border-radius: 8px; -webkit-tap-highlight-color: transparent;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; column-gap: var(--tw-s4); row-gap: var(--tw-s1);
+  min-height: 44px; padding: var(--tw-s5) 0; box-sizing: border-box; list-style: none; cursor: pointer;
+  border-radius: var(--tw-radius-control); -webkit-tap-highlight-color: transparent;
 }
 .sec > summary::-webkit-details-marker { display: none; }
+/* [Ember, 6 Dec 2026] A press answers at once (rule 10) and eases back. */
+.sec > summary, .set-all { transition: opacity var(--tw-dur-fast) var(--tw-ease-out); }
+.sec > summary:active, .set-all:active { opacity: 0.55; transition-duration: 0ms; }
 .sec > summary:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: 2px; }
 .sec-title { font-weight: 600; }
 .sec-count { font-family: var(--tw-mono); font-size: var(--tw-size-meta); color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
-.sec-go { align-self: center; color: var(--tw-label-2); opacity: 0.6; transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1); }
+.sec-go { align-self: center; color: var(--tw-label-2); opacity: 0.6; transition: transform var(--tw-dur) var(--tw-ease-out); }
 .sec[open] .sec-go { transform: rotate(90deg); }
 .sec-line { grid-column: 1 / -1; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
 .sec-line:empty { display: none; }
-.sec::details-content { height: 0; overflow: clip; transition: height 260ms cubic-bezier(0.32, 0.72, 0, 1), content-visibility 260ms allow-discrete; }
+.sec::details-content { height: 0; overflow: clip; transition: height var(--tw-dur) var(--tw-ease-out), content-visibility var(--tw-dur) allow-discrete; }
 .sec[open]::details-content { height: auto; }
-.sec-body { padding-bottom: 12px; }
-.sec-body > .sect:first-child { margin-top: 2px; }
+.sec-body { padding-bottom: var(--tw-s6); }
+.sec-body > .sect:first-child { margin-top: var(--tw-s1); }
 .sec-body > :is(.group, .card):first-child { margin-top: 0; }
-.more-empty { margin: 28px 8px; text-align: center; color: var(--tw-label-2); }
+.more-empty { margin: var(--tw-s14) var(--tw-s4); text-align: center; color: var(--tw-label-2); }
 /* [Ember, 6 Dec 2026] Past deliveries: each bar is a reading, so it takes its colour. */
 .dlv-chart [data-outcome='on_time'] .ch-bar { background: var(--tw-green); }
 .dlv-chart [data-outcome='late'] .ch-bar { background: var(--tw-amber); }
 .dlv-chart :is([data-outcome='not_arrived'], [data-outcome='damaged']) .ch-bar { background: var(--tw-red); }
-.dlv-chart + .dlv { margin-top: 8px; }
-.stated + .dlv-h { margin-top: 16px; }
+.dlv-chart + .dlv { margin-top: var(--tw-s4); }
+.stated + .dlv-h { margin-top: var(--tw-s8); }
 .row.buyer .expl { font-style: normal; }
 /* [Ember, 6 Dec 2026] Settings under More. The switch is the settings page's, in the
    instrument's terms: bone when on, since colour is kept for readings. */
 .more-body .sect { margin-left: 0; }
-.more-body > .sect:first-child { margin-top: 4px; }
+.more-body > .sect:first-child { margin-top: var(--tw-s2); }
 .set-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 44px; padding: 0 14px; box-sizing: border-box; position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--tw-s6);
+  min-height: 44px; padding: 0 var(--tw-s7); box-sizing: border-box; position: relative;
 }
 .set-row + .set-row::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; height: 0.5px; background: var(--tw-separator); }
 .switch {
-  position: relative; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 13px;
+  position: relative; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: var(--tw-radius-capsule);
   background: var(--tw-fill); cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: background-color 200ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: background-color var(--tw-dur) var(--tw-ease-out);
 }
 .switch::after { content: ''; position: absolute; inset: -9px 0; }
 .switch[aria-checked='true'] { background: var(--tw-accent); }
 .switch .knob {
-  position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 11px;
+  position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: var(--tw-radius-capsule);
   background: var(--tw-label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1), width 160ms cubic-bezier(0.32, 0.72, 0, 1), background-color 200ms ease-out;
+  transition: transform var(--tw-dur) var(--tw-ease-out), width var(--tw-dur-fast) var(--tw-ease-out), background-color var(--tw-dur) ease-out;
 }
 .switch[aria-checked='true'] .knob { transform: translateX(18px); background: #1c1c1e; }
 .switch:active .knob { width: 27px; }
@@ -582,14 +590,14 @@ ${REPORT_CSS}
 .switch:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: 3px; }
 /* The footer and its Rescan are out of sight under More, so the way to apply a changed
    check waits here, below the list, whichever tab is showing. */
-.set-apply { display: none; flex: none; margin: 10px 16px 14px; }
+.set-apply { display: none; flex: none; margin: var(--tw-s5) var(--tw-s8) var(--tw-s7); }
 .more-view.changed .set-apply { display: block; }
-.set-forget { width: 100%; margin: 8px 0; }
+.set-forget { width: 100%; margin: var(--tw-s4) 0; }
 .set-forget:disabled { opacity: 0.5; cursor: default; }
 .set-data p { margin: 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); line-height: 1.4; }
-.set-data-h { margin: 0 0 2px; font-size: var(--tw-size-meta); font-weight: 600; color: var(--tw-label); }
-.set-data p + .set-data-h { margin-top: 10px; }
-.group.set + .group.set, .set-data + .group.set { margin-top: 12px; }
+.set-data-h { margin: 0 0 var(--tw-s1); font-size: var(--tw-size-meta); font-weight: 600; color: var(--tw-label); }
+.set-data p + .set-data-h { margin-top: var(--tw-s5); }
+.group.set + .group.set, .set-data + .group.set { margin-top: var(--tw-s6); }
 .set-all { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; border-radius: inherit; }
 .set-all svg { color: var(--tw-label-2); }
 .set-all:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: -2px; }
@@ -599,20 +607,20 @@ ${REPORT_CSS}
    clear of Back's own 44px target. */
 .seg {
   position: relative; flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  height: 32px; margin: 10px 16px 14px; padding: 2px; border-radius: 16px; background: var(--tw-fill);
+  height: 32px; margin: var(--tw-s5) var(--tw-s8) var(--tw-s7); padding: var(--tw-s1); border-radius: var(--tw-radius-capsule); background: var(--tw-fill);
 }
 .seg .thumb {
   position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 2);
-  border-radius: 14px; background: var(--tw-fill-2);
+  border-radius: var(--tw-radius-capsule); background: var(--tw-fill-2);
   box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.1), 0 3px 8px rgba(0, 0, 0, 0.12);
   transform: translateX(calc(var(--i, 0) * 100%));
-  transition: transform 340ms var(--tw-ease-out);
+  transition: transform var(--tw-dur) var(--tw-ease-out);
 }
 .seg button {
-  position: relative; z-index: 1; min-width: 0; height: 28px; padding: 0 10px;
-  border: 0; border-radius: 14px; background: none; color: var(--tw-label); cursor: pointer;
+  position: relative; z-index: 1; min-width: 0; height: 28px; padding: 0 var(--tw-s5);
+  border: 0; border-radius: var(--tw-radius-capsule); background: none; color: var(--tw-label); cursor: pointer;
   font: inherit; font-weight: 500; white-space: nowrap;
-  transition: opacity 150ms var(--tw-ease-out);
+  transition: opacity var(--tw-dur-fast) var(--tw-ease-out);
 }
 .seg button::after { content: ''; position: absolute; inset: -8px 0; }
 .seg button[aria-selected='true'] { font-weight: 600; }
@@ -621,33 +629,33 @@ ${REPORT_CSS}
 
 /* The report sheet replaces the panel's body while it is open. */
 .sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.sheet-head { display: flex; align-items: center; gap: 12px; padding: 6px 16px 10px; }
+.sheet-head { display: flex; align-items: center; gap: var(--tw-s6); padding: var(--tw-s3) var(--tw-s8) var(--tw-s5); }
 .sheet-title { font-size: var(--tw-size-title); font-weight: 600; letter-spacing: -0.01em; }
-.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 8px; }
-.sheet-status { margin: 0 0 8px; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--tw-s8) var(--tw-s4); }
+.sheet-status { margin: 0 0 var(--tw-s4); font-size: var(--tw-size-meta); color: var(--tw-label-2); }
 .doc {
-  margin: 0; padding: 4px 14px 14px; border-radius: var(--tw-radius-inner); background: var(--tw-group);
+  margin: 0; padding: var(--tw-s2) var(--tw-s7) var(--tw-s7); border-radius: var(--tw-radius-inner); background: var(--tw-group);
   font: 12px/1.45 var(--tw-font); word-break: normal; color: var(--tw-label); outline: none;
 }
-.doc .rp section { padding: 14px 0; }
-.doc .rp-head { padding-top: 10px; }
-.doc .rp-title { font-size: 17px; }
+.doc .rp section { padding: var(--tw-s7) 0; }
+.doc .rp-head { padding-top: var(--tw-s5); }
+.doc .rp-title { font-size: var(--tw-size-title); }
 .doc .rp-meta > div { grid-template-columns: 62px minmax(0, 1fr); }
-.doc .rp-finding blockquote, .doc .rp-finding p { margin-left: 28px; }
+.doc .rp-finding blockquote, .doc .rp-finding p { margin-left: var(--tw-s14); }
 .doc:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: 2px; }
-.doc.writing { padding: 12px 14px; min-height: 120px; position: relative; overflow: hidden; color: var(--tw-label-2); }
+.doc.writing { padding: var(--tw-s6) var(--tw-s7); min-height: 120px; position: relative; overflow: hidden; color: var(--tw-label-2); }
 .doc.writing::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(100deg, transparent 20%, var(--tw-sheen) 50%, transparent 80%);
-  transform: translateX(-100%); animation: sheen 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform: translateX(-100%); animation: sheen var(--tw-dur-loop) cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.where { margin: 10px 2px 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
+.where { margin: var(--tw-s5) var(--tw-s1) 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
 .where a { color: var(--tw-accent); text-decoration: none; font-weight: 500; }
 .where a:hover { text-decoration: underline; }
-.sheet-actions { display: flex; gap: 8px; padding: 10px 16px 14px; }
-.sheet-actions .tinted { flex: 1; height: 44px; border-radius: 12px; }
+.sheet-actions { display: flex; gap: var(--tw-s4); padding: var(--tw-s5) var(--tw-s8) var(--tw-s7); }
+.sheet-actions .tinted { flex: 1; height: 44px; border-radius: var(--tw-radius-inner); }
 .sheet-actions .tinted[disabled] { opacity: 0.45; cursor: default; }
-.actions { display: flex; align-items: center; gap: 20px; }
+.actions { display: flex; align-items: center; gap: var(--tw-s10); }
 
 /* [Ember, 1 Dec 2026] Pause automatic checks on this site: the header's third symbol,
    shown only while automatic checks are on. */
@@ -659,24 +667,24 @@ ${REPORT_CSS}
 .pause[hidden] { display: none; }
 /* Header symbols sit 16px apart, so each one's 44pt target ends where the next begins
    (rule 8): 14px half-width + 8px reach on each side. */
-.pause + .shrink, .shrink + .close { margin-left: 8px; }
+.pause + .shrink, .shrink + .close { margin-left: var(--tw-s4); }
 .pause::after { content: ''; position: absolute; inset: -8px; }
 .pause:active { transform: scale(0.95); }
 .pause:focus-visible, .shrink:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: 2px; }
 /* Defuse: the one memorable control; full width, 44pt, a shield that fills when on. */
 .defuse {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%; height: 44px; margin: 10px 0 0; border-radius: var(--tw-radius-inner);
+  display: flex; align-items: center; justify-content: center; gap: var(--tw-s4);
+  width: 100%; height: 44px; margin: var(--tw-s5) 0 0; border-radius: var(--tw-radius-inner);
 }
 .defuse[hidden] { display: none; }
 .defuse .glyph { width: 15px; height: 15px; }
-.defuse .g-fill { fill: currentColor; opacity: 0; transition: opacity 200ms var(--tw-ease-out); }
+.defuse .g-fill { fill: currentColor; opacity: 0; transition: opacity var(--tw-dur) var(--tw-ease-out); }
 .defuse[aria-pressed='true'] { background: var(--tw-fill); color: var(--tw-label); }
 .defuse[aria-pressed='true'] .g-fill { opacity: 0.35; }
 /* The countdown check and the price journey: facts in grouped rows. */
-.timers .row, .jrn .row { gap: 8px; }
+.timers .row, .jrn .row { gap: var(--tw-s4); }
 .timers .row + .row::before, .jrn .row + .row::before { left: 38px; }
-.timers .icon, .jrn .icon { margin-top: 2px; align-self: flex-start; }
+.timers .icon, .jrn .icon { margin-top: var(--tw-s1); align-self: flex-start; }
 .timers .icon.hit, .jrn .icon.hit { color: var(--tw-red); }
 .timers .icon.ok { color: var(--tw-green); }
 .timers .reading, .jrn .amt {
@@ -690,23 +698,23 @@ ${REPORT_CSS}
 .site-chart { --ch-surface: var(--tw-group); }
 
 /* [Ember, 1 Dec 2026] Site check: warnings first, each with its level in words. */
-.safety .row { gap: 8px; }
+.safety .row { gap: var(--tw-s4); }
 .safety .row + .row::before { left: 38px; }
-.safety .icon { margin-top: 2px; align-self: flex-start; }
+.safety .icon { margin-top: var(--tw-s1); align-self: flex-start; }
 .safety .row.fact { cursor: default; }
 .safety .row.fact::after { display: none; }
 .safety .row.fact:active { transform: none; }
 .safety [data-level='warning'] .icon, .safety [data-level='warning'] .conf { color: var(--tw-red); }
 .safety [data-level='caution'] .icon, .safety [data-level='caution'] .conf { color: var(--tw-amber); }
 .safety [data-level='ok'] .icon, .safety [data-level='ok'] .conf { color: var(--tw-green); }
-.lookups { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; margin: 8px 14px 0; }
+.lookups { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tw-s6) var(--tw-s4); margin: var(--tw-s4) var(--tw-s7) 0; }
 .lookups[hidden] { display: none; }
-.lookups .lk-label { font-size: var(--tw-size-meta); color: var(--tw-label-2); margin-right: 2px; }
+.lookups .lk-label { font-size: var(--tw-size-meta); color: var(--tw-label-2); margin-right: var(--tw-s1); }
 .lookups a {
-  position: relative; display: inline-flex; align-items: center; height: 32px; padding: 0 12px;
-  border-radius: 16px; background: var(--tw-fill); color: var(--tw-label);
+  position: relative; display: inline-flex; align-items: center; height: 32px; padding: 0 var(--tw-s6);
+  border-radius: var(--tw-radius-capsule); background: var(--tw-fill); color: var(--tw-label);
   font-size: var(--tw-size-meta); font-weight: 500; text-decoration: none;
-  transition: transform 160ms var(--tw-ease-out), opacity 180ms var(--tw-ease-out);
+  transition: transform var(--tw-dur-fast) var(--tw-ease-out), opacity var(--tw-dur-fast) var(--tw-ease-out);
 }
 /* 32 px chip + 6 px above and below = 44 pt; rows sit 44 pt apart, so no overlap. */
 .lookups a::after { content: ''; position: absolute; inset: -6px -3px; }
@@ -715,7 +723,7 @@ ${REPORT_CSS}
 .lookups a:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: 2px; }
 
 /* Scanning placeholders: a shimmer, never a spinner (§7.3). */
-.ph { position: relative; display: flex; gap: 10px; padding: 12px 14px; overflow: hidden; }
+.ph { position: relative; display: flex; gap: var(--tw-s5); padding: var(--tw-s6) var(--tw-s7); overflow: hidden; }
 .ph + .ph::before, .row + .ph::before {
   content: ''; position: absolute; top: 0; left: 44px; right: 0;
   height: 0.5px; background: var(--tw-separator);
@@ -725,9 +733,9 @@ ${REPORT_CSS}
    skeleton becoming its row barely moves what is below. */
 .ph .lines {
   flex: 1; height: 57px; display: flex; flex-direction: column; justify-content: space-between;
-  padding: 5px 0 4px;
+  padding: var(--tw-s2) 0;
 }
-.ph .bar { height: 10px; border-radius: 5px; background: var(--tw-fill-2); }
+.ph .bar { height: 10px; border-radius: var(--tw-radius-capsule); background: var(--tw-fill-2); }
 .ph .bar.short { width: 42%; }
 .ph .bar.long { width: 86%; height: 9px; }
 .ph .bar.mid { width: 64%; height: 9px; }
@@ -735,22 +743,22 @@ ${REPORT_CSS}
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(100deg, transparent 20%, var(--tw-sheen) 50%, transparent 80%);
   transform: translateX(-100%);
-  animation: sheen 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: sheen var(--tw-dur-loop) cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 .ring.waiting::after { border-radius: 50%; }
 @keyframes sheen { to { transform: translateX(100%); } }
 
 /* None, error */
 .calm {
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 22px 16px 18px; text-align: center; color: var(--tw-label-2);
+  display: flex; flex-direction: column; align-items: center; gap: var(--tw-s5);
+  padding: var(--tw-s10) var(--tw-s8); text-align: center; color: var(--tw-label-2);
 }
 .calm svg { color: var(--tw-green); }
 .calm.error svg, .calm.held svg { color: var(--tw-label-2); }
 .calm p { margin: 0; max-width: 260px; }
 .tinted {
   position: relative; border: 0; cursor: pointer; font: inherit; font-weight: 600;
-  height: 34px; padding: 0 16px; border-radius: 17px;
+  height: 34px; padding: 0 var(--tw-s8); border-radius: var(--tw-radius-capsule);
   color: var(--tw-accent); background: var(--tw-accent-tint);
 }
 .tinted::after { content: ''; position: absolute; inset: -5px 0; }
@@ -758,7 +766,7 @@ ${REPORT_CSS}
 /* Footer */
 .footer {
   position: relative; display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 10px 16px 12px; min-height: 44px;
+  gap: var(--tw-s6); padding: var(--tw-s5) var(--tw-s8) var(--tw-s6); min-height: 44px;
   font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2);
 }
 .footer::before {
@@ -767,37 +775,37 @@ ${REPORT_CSS}
 }
 .text-btn {
   position: relative; border: 0; background: none; padding: 0; cursor: pointer;
-  font: inherit; font-size: 13px; font-weight: 500; color: var(--tw-accent);
+  font: inherit; font-size: var(--tw-size-body); font-weight: 500; color: var(--tw-accent);
 }
 .text-btn::after { content: ''; position: absolute; inset: -14px -12px; } /* ≥ 44 × 44 (rule 8) */
-.more { display: block; margin: 10px auto 0; font-size: 12px; }
+.more { display: block; margin: var(--tw-s5) auto 0; font-size: var(--tw-size-small); }
 
 /* [Ember, 1 Dec 2026] Footer symbols, after SF Symbols' symbol effects and SwiftPieces'
    StatusMorph (ideas only, written for the web). Rescan's arrow turns while the page is
    checked, then gives way to a check that draws itself and lands with one pulse; the
    Report symbol arrives with the result. Occasional actions, so standard motion. */
-.footer .text-btn { display: inline-flex; align-items: center; gap: 5px; }
+.footer .text-btn { display: inline-flex; align-items: center; gap: var(--tw-s2); }
 .glyph { width: 14px; height: 14px; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .rescan .g-arrow, .rescan .g-check { transform-box: view-box; transform-origin: 8px 8px; }
-.rescan .g-arrow { transition: opacity 180ms var(--tw-ease-out), transform 260ms var(--tw-ease-out), filter 180ms var(--tw-ease-out); }
+.rescan .g-arrow { transition: opacity var(--tw-dur-fast) var(--tw-ease-out), transform var(--tw-dur) var(--tw-ease-out), filter var(--tw-dur-fast) var(--tw-ease-out); }
 .rescan .g-check { opacity: 0; stroke: var(--tw-green); stroke-dasharray: 1; stroke-dashoffset: 1; }
-.rescan.busy .g-arrow { animation: tw-spin 0.9s linear infinite; }
+.rescan.busy .g-arrow { animation: tw-spin var(--tw-dur-loop) linear infinite; }
 .rescan.done .g-arrow { opacity: 0; transform: scale(0.5) rotate(120deg); filter: blur(2px); }
-.rescan.done .g-check { opacity: 1; animation: tw-draw 340ms cubic-bezier(0.23, 1, 0.32, 1) 90ms both, tw-pop 300ms cubic-bezier(0.23, 1, 0.32, 1) 400ms; }
-.report.arrive { animation: tw-arrive 280ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-.report.arrive .g-line { stroke-dasharray: 4; animation: tw-line 300ms cubic-bezier(0.23, 1, 0.32, 1) 160ms both; }
-.sheet-status { display: flex; align-items: flex-start; gap: 6px; }
-.ok-mark { margin-top: 1px; stroke: var(--tw-green); stroke-dasharray: 1; animation: tw-draw 340ms cubic-bezier(0.23, 1, 0.32, 1) both, tw-pop 300ms cubic-bezier(0.23, 1, 0.32, 1) 300ms; }
+.rescan.done .g-check { opacity: 1; animation: tw-draw var(--tw-dur) var(--tw-ease-out) var(--tw-dur-fast) both, tw-pop var(--tw-dur) var(--tw-ease-out) var(--tw-dur); }
+.report.arrive { animation: tw-arrive var(--tw-dur) var(--tw-ease-out) both; }
+.report.arrive .g-line { stroke-dasharray: 4; animation: tw-line var(--tw-dur) var(--tw-ease-out) var(--tw-dur-fast) both; }
+.sheet-status { display: flex; align-items: flex-start; gap: var(--tw-s3); }
+.ok-mark { margin-top: 1px; stroke: var(--tw-green); stroke-dasharray: 1; animation: tw-draw var(--tw-dur) var(--tw-ease-out) both, tw-pop var(--tw-dur) var(--tw-ease-out) var(--tw-dur); }
 @keyframes tw-spin { to { transform: rotate(360deg); } }
 @keyframes tw-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes tw-pop { 50% { transform: scale(1.18); } }
 @keyframes tw-arrive { from { opacity: 0; transform: scale(0.95); filter: blur(3px); } to { opacity: 1; transform: none; filter: blur(0); } }
 @keyframes tw-line { from { stroke-dashoffset: 4; } to { stroke-dashoffset: 0; } }
 /* Numbers that change roll in, as SwiftUI's .numericText() does. */
-.ch-stat dd.roll { animation: tw-roll 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.ch-stat dd.roll { animation: tw-roll var(--tw-dur) var(--tw-ease-out) both; }
 @keyframes tw-roll { from { opacity: 0; transform: translateY(0.45em); filter: blur(3px); } to { opacity: 1; transform: none; filter: blur(0); } }
 /* The odometer's reels blur a touch at speed, like a real counter. */
-.slots.rolling .reel { animation: tw-reel-blur var(--roll, 0ms) cubic-bezier(0.23, 1, 0.32, 1) var(--lag, 0ms); }
+.slots.rolling .reel { animation: tw-reel-blur var(--roll, 0ms) var(--tw-ease-out) var(--lag, 0ms); }
 @keyframes tw-reel-blur { 30% { filter: blur(1.2px); } }
 
 .sr {
@@ -834,15 +842,15 @@ ${REPORT_CSS}
   pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--glow) 28%, var(--glow) 72%, transparent);
   box-shadow: 0 0 10px 0 var(--glow);
-  transition: opacity 200ms var(--tw-ease-out);
+  transition: opacity var(--tw-dur) var(--tw-ease-out);
 }
-.panel:has(.ring.waiting)::before { animation: tw-wire 1.4s ease-in-out infinite; }
+.panel:has(.ring.waiting)::before { animation: tw-wire var(--tw-dur-loop) ease-in-out infinite; }
 .panel.mini::before { opacity: 0; }
 @keyframes tw-wire { 50% { opacity: 0.35; } }
 .ring::before {
   content: ''; position: absolute; inset: -16px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 30%, transparent), transparent);
-  opacity: 0; transition: opacity 600ms var(--tw-ease-out);
+  opacity: 0; transition: opacity var(--tw-dur-spring) var(--tw-ease-out);
 }
 .ring[data-band]::before { opacity: 1; }
 .ring .ticks { stroke: rgba(235, 235, 245, 0.18); }
@@ -854,16 +862,16 @@ ${REPORT_CSS}
   .slot { transition: none; }
   .panel.enter, .panel.exit, .row.enter { transform: none; clip-path: inset(-64px round 86px); }
   .row.enter { clip-path: none; }
-  .panel.live, .row.live { transition: opacity 150ms linear; }
-  .panel.exit { transition: opacity 150ms linear; }
-  .panel.mini .pill { transition: opacity 150ms linear; }
+  .panel.live, .row.live { transition: opacity var(--tw-dur-fast) linear; }
+  .panel.exit { transition: opacity var(--tw-dur-fast) linear; }
+  .panel.mini .pill { transition: opacity var(--tw-dur-fast) linear; }
   .pill:active, .shrink:active { transform: none; opacity: 0.7; }
-  .ph.leave { filter: none; transition: opacity 150ms linear; }
+  .ph.leave { filter: none; transition: opacity var(--tw-dur-fast) linear; }
   .row:active, .close:active, .text-btn:active, .tinted:active, .brief-row:active { transform: none; opacity: 0.7; }
   .ph::after, .ring.waiting::after, .reject .row.watch::after, .doc.writing::after { animation: none; display: none; }
   .rescan.busy .g-arrow { animation: none; opacity: 0.45; }
   .panel:has(.ring.waiting)::before { animation: none; }
-  .rescan .g-arrow { transition: opacity 150ms linear; }
+  .rescan .g-arrow { transition: opacity var(--tw-dur-fast) linear; }
   .rescan.done .g-arrow { transform: none; filter: none; }
   .rescan.done .g-check, .ok-mark { animation: none; stroke-dashoffset: 0; }
   .report.arrive, .report.arrive .g-line, .ch-stat dd.roll, .slots.rolling .reel { animation: none; }
@@ -878,6 +886,10 @@ ${REPORT_CSS}
 }
 @media (prefers-contrast: more) {
   .trace path { stroke: var(--tw-label-2); }
+  /* [Ember, 6 Dec 2026] The new parts: hairlines become lines, tracks get an edge. */
+  .sec + .sec { border-top: 1px solid var(--tw-label-2); }
+  .seg, .switch, .ch-track { box-shadow: inset 0 0 0 1px var(--tw-label-2); }
+  .brief-row[data-state='clear'] .b-line, .sec-line, .sec-count, .strip-labels { color: var(--tw-label); }
   .panel { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--tw-surface-solid); box-shadow: inset 0 0 0 1px var(--tw-label-2), var(--tw-shadow-panel); }
 }
 `;
@@ -1447,6 +1459,9 @@ export function mountPanel(
   moreOpener = null;
   refs.panel.addEventListener('keydown', onPanelKey);
   refs.scroll.addEventListener('wheel', onWheel, { passive: false });
+  // [Ember, 6 Dec 2026] The panes under More give at their ends as the main list does.
+  for (const pane of shadow.querySelectorAll<HTMLElement>('.more-body'))
+    pane.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('keydown', onDocumentKey, true);
 
   applyContrast(host);
@@ -1564,7 +1579,7 @@ export function expand(opts: { quiet?: boolean } = {}): void {
       pill.hidden = true;
       pillState.shown = false;
     }
-  }, 340);
+  }, MS.base);
   callbacks?.mini(false);
 }
 
@@ -1593,7 +1608,7 @@ export function unmountPanel(): void {
   rows.clear();
   shownScore = null;
   callbacks = null;
-  window.setTimeout(() => host.remove(), reducedMotion() ? 160 : 210);
+  window.setTimeout(() => host.remove(), (reducedMotion() ? MS.fast : MS.base) + 10);
   if (hadFocus && returnFocus instanceof HTMLElement && returnFocus.isConnected) {
     returnFocus.focus({ preventScroll: true });
   }
@@ -1636,7 +1651,7 @@ function retirePlaceholder(ph: HTMLElement, animate: boolean, top: number): void
   }
   ph.style.top = `${String(top)}px`;
   ph.classList.add('leave');
-  later(() => ph.remove(), 240);
+  later(() => ph.remove(), MS.base);
 }
 
 // ── Motion helpers (Ember, 30 Nov 2026: Sir's ten motion rules) ──────────────
@@ -1657,15 +1672,11 @@ function swapText(el: HTMLElement, text: string, animate: boolean): void {
   swapAnim.get(el)?.cancel();
   if (!animate || el.textContent === '') {
     el.textContent = text;
-    if (animate)
-      swapAnim.set(
-        el,
-        el.animate(BLUR_IN, { duration: 220, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }),
-      );
+    if (animate) swapAnim.set(el, el.animate(BLUR_IN, { duration: MS.base, easing: EASE }));
     return;
   }
   const out = el.animate(BLUR_OUT, {
-    duration: 110,
+    duration: MS.fast,
     easing: 'cubic-bezier(0.4, 0, 1, 1)',
     fill: 'forwards',
   });
@@ -1673,10 +1684,7 @@ function swapText(el: HTMLElement, text: string, animate: boolean): void {
   out.onfinish = () => {
     el.textContent = swapTarget.get(el) ?? text;
     out.cancel();
-    swapAnim.set(
-      el,
-      el.animate(BLUR_IN, { duration: 220, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }),
-    );
+    swapAnim.set(el, el.animate(BLUR_IN, { duration: MS.base, easing: EASE }));
   };
 }
 
@@ -1688,7 +1696,7 @@ function pulse(el: Element): void {
       { transform: 'scale(1.06)', offset: 0.35 },
       { transform: 'scale(1)' },
     ],
-    { duration: 520, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+    { duration: MS.spring, easing: EASE },
   );
 }
 
@@ -1706,9 +1714,12 @@ let rbVel = 0;
 let rbRaf: number | null = null;
 let rbRelease: number | null = null;
 
+/** [Ember, 6 Dec 2026] The scroller being pulled: the main list, or a pane under More. */
+let rbEl: HTMLElement | null = null;
+
 function drawRubber(px: number): void {
   rbShown = px;
-  refs?.scroll.style.setProperty('--rb', `${px.toFixed(2)}px`);
+  (rbEl ?? refs?.scroll)?.style.setProperty('--rb', `${px.toFixed(2)}px`);
 }
 
 function stopRubber(): void {
@@ -1751,7 +1762,13 @@ function springHome(): void {
 
 function onWheel(e: WheelEvent): void {
   if (!refs || e.ctrlKey) return; // a pinch-zoom is the browser's
-  const s = refs.scroll;
+  const s = e.currentTarget as HTMLElement;
+  if (rbEl !== s) {
+    stopRubber();
+    drawRubber(0); // the view changed mid-pull: the one left behind goes home
+    rbOver = 0;
+    rbEl = s;
+  }
   const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
   const max = s.scrollHeight - s.clientHeight;
   const pastTop = dy < 0 && s.scrollTop <= 0;
@@ -1777,6 +1794,8 @@ function onWheel(e: WheelEvent): void {
 function nudge(direction: 1 | -1): void {
   if (reducedMotion()) return;
   stopRubber();
+  drawRubber(0);
+  rbEl = null; // arrow keys move the main list
   rbVel = -direction * 340;
   springHome();
 }
@@ -1970,7 +1989,7 @@ function setShowAll(on: boolean, animate: boolean): void {
     row.getBoundingClientRect(); // commit the start state
     row.classList.add('live');
     row.classList.remove('enter');
-    later(() => row.classList.remove('live'), 520);
+    later(() => row.classList.remove('live'), MS.spring);
   });
   syncAll();
 }
@@ -2049,7 +2068,7 @@ function renderTrace(list: BriefRow[] | null, animate: boolean): void {
         { strokeDasharray: '1', strokeDashoffset: 1 },
         { strokeDasharray: '1', strokeDashoffset: 0 },
       ],
-      { duration: 130, delay: i * 130, easing: 'linear', fill: 'backwards' },
+      { duration: MS.fast, delay: i * MS.fast, easing: 'linear', fill: 'backwards' },
     );
   });
 }
@@ -2117,7 +2136,7 @@ function renderBrief(list: BriefRow[] | null, animate: boolean): void {
       // New rows follow the trace in, one after the next; a replay arrives still (rule 7).
       if (animate && fresh)
         btn.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 200,
+          duration: MS.base,
           delay: 120 + i * 70,
           fill: 'backwards',
         });
@@ -2593,9 +2612,9 @@ function setView(next: View): void {
 
 /** A view arriving: through the blur the report sheet has always used; under Reduce
  *  Motion a plain 150 ms fade, with no transform. */
-function viewIn(el: HTMLElement, ms: number): void {
-  if (reducedMotion()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
-  else el.animate(BLUR_IN, { duration: ms, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+function viewIn(el: HTMLElement): void {
+  if (reducedMotion()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MS.fast });
+  else el.animate(BLUR_IN, { duration: MS.base, easing: EASE });
 }
 
 function selectTab(tab: MoreTab, focus: boolean): void {
@@ -2674,7 +2693,7 @@ export function openMore(section?: string): void {
     const active = (r.panel.getRootNode() as ShadowRoot).activeElement;
     moreOpener = active instanceof HTMLElement && active !== r.panel ? active : r.moreBtn;
     setView('more');
-    viewIn(r.moreView, 240);
+    viewIn(r.moreView);
   }
   selectTab('page', false);
   r.moreBack.focus({ preventScroll: true });
@@ -2691,7 +2710,7 @@ export function openMore(section?: string): void {
 export function closeMore(): void {
   if (!refs || currentView !== 'more') return;
   setView('main');
-  viewIn(refs.scroll, 220);
+  viewIn(refs.scroll);
   (moreOpener?.isConnected ? moreOpener : refs.moreBtn).focus({ preventScroll: true });
   moreOpener = null;
 }
@@ -2723,7 +2742,7 @@ export function renderReport(view: ReportView): void {
         ? 'Summary written by IBM Granite from the facts below. Read it before you send it.'
         : 'Granite was not available, so the summary was written on this device.');
   if (opening) {
-    viewIn(r.sheet, 240);
+    viewIn(r.sheet);
     q(r.sheet, '.back').focus({ preventScroll: true });
   }
 }
@@ -2733,7 +2752,7 @@ export function closeReport(): void {
   if (!refs || currentView !== 'report') return;
   const r = refs;
   setView('main');
-  viewIn(r.scroll, 220);
+  viewIn(r.scroll);
   r.reportBtn.focus({ preventScroll: true });
 }
 
@@ -2819,7 +2838,7 @@ function revealRow(id: string, row: HTMLButtonElement, animate: boolean): void {
   row.getBoundingClientRect(); // commit the start state
   row.classList.add('live');
   row.classList.remove('enter');
-  later(() => row.classList.remove('live'), 520);
+  later(() => row.classList.remove('live'), MS.spring);
 }
 
 /** The "no tricks" mark arrives: blur in, the tick draws, one pulse (rules 1, 3, 5). */
@@ -2833,17 +2852,17 @@ function revealCalm(animate: boolean): void {
       { opacity: 0, filter: 'blur(3px)', transform: 'scale(0.8)' },
       { opacity: 1, filter: 'blur(0px)', transform: 'scale(1)' },
     ],
-    { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+    { duration: MS.base, easing: EASE },
   );
   const len = tick.getTotalLength();
   tick.style.strokeDasharray = String(len);
   tick.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], {
-    duration: 300,
+    duration: MS.base,
     delay: 140,
-    easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+    easing: EASE,
     fill: 'backwards',
   });
-  later(() => pulse(svg), 460);
+  later(() => pulse(svg), MS.spring);
 }
 
 /**
@@ -2993,7 +3012,7 @@ export function renderResults(view: PanelView): void {
       continue;
     }
     row.classList.add('leave');
-    later(() => row.remove(), 160);
+    later(() => row.remove(), MS.fast + 10);
   }
 
   // Known rows are rewritten in place; new ones wait for their turn.
@@ -3093,7 +3112,7 @@ export function renderResults(view: PanelView): void {
   const countMs = animate ? Math.min(1600, 500 + fresh.length * STAGGER_MS) : 0;
   countTo(view.trustScore, countMs);
   if (firstScore && animate) {
-    r.numeral.animate(BLUR_IN, { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    r.numeral.animate(BLUR_IN, { duration: MS.base, easing: EASE });
   }
   // The scan has settled: the ring pulses once as the count lands (rule 1).
   if (animate && !view.waiting) later(() => pulse(r.ring), countMs);
@@ -3121,10 +3140,12 @@ export function renderResults(view: PanelView): void {
       ? 'IBM Granite is reviewing'
       : view.offline
         ? 'Offline check: AI explanations unavailable'
-        : view.backend === 'ollama'
-          ? 'Checked by IBM Granite on this computer'
+        : // [Ember, 6 Dec 2026] Shorter than the plan's wording: "Checked by IBM Granite on
+          // this computer" ran to three lines and made the footer 10 px taller.
+          view.backend === 'ollama'
+          ? 'IBM Granite, on this computer'
           : view.backend === 'watsonx'
-            ? 'Checked by IBM Granite on watsonx.ai'
+            ? 'IBM Granite, on watsonx.ai'
             : 'Checked by IBM Granite',
     animate,
   );

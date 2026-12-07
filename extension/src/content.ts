@@ -138,6 +138,9 @@ interface Scan {
   /** [Ember, 6 Dec 2026] Past buyers' reviews as Granite sorted them (null until it
    *  answers, or when the page shows fewer than five reviews). */
   buyers: Buyers | null;
+  /** [Ember, 6 Dec 2026] Set when the page has reviews for Granite to read: the brief
+   *  holds the Delivery row's place from the start, so nothing jumps when it answers. */
+  buyersState?: 'reading' | 'read' | undefined;
   /** [Ember, 6 Dec 2026] Which Granite answered the scan, when the proxy said. */
   backend?: 'ollama' | 'watsonx' | 'mock' | undefined;
   /** [Ember, 6 Dec 2026] What the page states on delivery and returns (shops only). */
@@ -542,6 +545,7 @@ async function run(force: boolean): Promise<void> {
       delivery: found.delivery,
       verdict: null,
       buyers: null,
+      buyersState: !checksOff.has('reviews') && reviews.count >= 5 ? 'reading' : undefined,
       backend,
     };
     resultCache.set(url, current);
@@ -593,6 +597,7 @@ function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
       reviews.source !== null ||
       reviews.count > 0,
     buyers: scan.buyers ? buyersBrief(scan.buyers) : undefined,
+    buyersState: scan.buyersState,
     delivery: scan.delivery,
     buyingPage: pageKind(location.href, document.title) !== null,
     pending,
@@ -708,23 +713,31 @@ function deliveryView(scan: Scan): {
  *  review check is on and the page shows five or more. Only reviews the shopper can
  *  see are sent, with emails and long numbers taken out. */
 async function addBuyers(token: number): Promise<void> {
-  if (checksOff.has('reviews') || !current) return;
+  if (current?.buyersState !== 'reading') return;
   const texts = reviewTexts(document, isShown);
-  if (texts.length < 5) return;
-  const reply = await chrome.runtime
-    .sendMessage<ExtensionMessage, BuyersReply | null>({
-      type: 'BUYERS',
-      reviews: texts.map((t) => redact(t.text)),
-    })
-    .catch(() => null);
+  // Fewer than five that the buyer can see: nothing is sent.
+  const reply =
+    texts.length < 5
+      ? null
+      : await chrome.runtime
+          .sendMessage<ExtensionMessage, BuyersReply | null>({
+            type: 'BUYERS',
+            reviews: texts.map((t) => redact(t.text)),
+          })
+          .catch(() => null);
   const scan = latestScan(); // the scan may have changed while Granite read
-  if (!reply || token !== scanToken || !scan) return;
-  const buyers = buildBuyers(
-    reply,
-    texts.map((t) => t.el),
-  );
-  if (buyers.delivery.length === 0) return;
-  current = { ...scan, buyers };
+  if (token !== scanToken || !scan) return;
+  const buyers = reply
+    ? buildBuyers(
+        reply,
+        texts.map((t) => t.el),
+      )
+    : null;
+  current = {
+    ...scan,
+    buyers: buyers && buyers.delivery.length > 0 ? buyers : null,
+    buyersState: reply ? 'read' : undefined,
+  };
   if (resultCache.get(location.href)) resultCache.set(location.href, current);
   if (isPanelOpen()) render(false);
 }

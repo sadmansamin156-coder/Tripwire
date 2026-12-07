@@ -44,6 +44,8 @@ export interface BriefInput {
   buyingPage: boolean;
   /** [Ember, 6 Dec 2026] What past buyers' reviews on the page say, as Granite sorted
    *  them: reviews read, and the delivery outcomes with their counts. */
+  /** [Ember, 6 Dec 2026] Granite is reading the page's reviews, or has read them. */
+  buyersState?: 'reading' | 'read' | undefined;
   buyers?:
     | {
         total: number;
@@ -167,7 +169,7 @@ function deliveryRow(input: BriefInput): BriefRow | null {
   );
   const sorted = input.buyers?.delivery ?? [];
   const n = sorted.reduce((sum, d) => sum + d.count, 0);
-  if (stated.length === 0 && n === 0 && !input.buyingPage) return null;
+  if (stated.length === 0 && n === 0 && !input.buyingPage && !input.buyersState) return null;
   const of = (outcome: string): number => sorted.find((d) => d.outcome === outcome)?.count ?? 0;
   const row = (state: BriefState, line: string): BriefRow => ({
     key: 'delivery',
@@ -180,8 +182,13 @@ function deliveryRow(input: BriefInput): BriefRow | null {
   const lost = of('not_arrived');
   if (lost >= 2 || (n > 0 && lost * 5 >= n)) return row('warning', said(lost, 'never arrived'));
   if (of('late') > of('on_time')) return row('note', said(of('late'), 'came late'));
-  if (stated.length === 0 && n === 0)
-    return row('note', 'No delivery date or returns policy stated');
+  if (stated.length === 0 && n === 0) {
+    // [Ember, 6 Dec 2026] The row is there from the start and stays when Granite has
+    // answered, so the findings below it never jump.
+    if (input.buyersState === 'reading') return row('clear', 'Granite is reading the reviews');
+    if (input.buyingPage) return row('note', 'No delivery date or returns policy stated');
+    return row('clear', 'No review here mentions delivery');
+  }
   // Nobody says it came on time: the row says what they do say.
   const buyers =
     n === 0

@@ -1,6 +1,6 @@
 // Tripwire proxy – server.ts
 // Plain node:http server. Deployable to IBM Cloud Code Engine as a container.
-// Protections: origin check, body cap (32 KB), candidate cap (25), rate limit (30 req/min/IP).
+// Protections: origin check, body cap (32 KB), candidate cap (25), rate limit (120 req/min/IP).
 
 import http from 'node:http';
 import { z } from 'zod';
@@ -16,7 +16,10 @@ import { BuyersRequestSchema, readBuyers } from './buyers.js';
 const PORT = Number(process.env.PORT ?? 3001);
 const BODY_LIMIT = 32 * 1024; // 32 KB
 const CANDIDATE_LIMIT = 25;
-const RATE_LIMIT = 30; // per minute per IP
+// [Ember, 6 Dec 2026] Was 30, from when a scan was one request. A scan is now up to four
+// (classify, verdict, buyers, public records), so 30 refused the eighth scan in a minute
+// and the panel fell back to its offline check. 120 is thirty scans a minute.
+const RATE_LIMIT = 120; // per minute per IP
 const EXTENSION_ID = process.env.TRIPWIRE_EXTENSION_ID ?? '';
 
 const BACKEND = selectBackend();

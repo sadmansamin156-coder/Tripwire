@@ -663,6 +663,82 @@ test.describe('motion rules', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
 
+  // [Ember, 6 Dec 2026] Step 11: the same rules in the More view and on the new controls.
+  test('rule 4: a pane under More rubber-bands at its end and the page stays put', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await openMore(page);
+    const first = page.locator('tripwire-root .more-body:not([hidden]) > :not([hidden])').first();
+    const box = await page.locator('tripwire-root .more-body:not([hidden])').boundingBox();
+    if (!box) throw new Error('no pane');
+    const before = await page.evaluate(() => window.scrollY);
+    const shift = (): Promise<number> =>
+      first.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+    await page.mouse.move(box.x + box.width / 2, box.y + 30);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -60);
+    const pulled = await shift();
+    expect(pulled).toBeGreaterThan(4);
+    expect(pulled).toBeLessThanOrEqual(56);
+    await expect.poll(async () => Math.abs(await shift())).toBeLessThan(0.5);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+
+  test('rule 8: the brief rows and the section headings are 44 pt targets', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    expect(await hitBox(page, 'tripwire-root', '.brief-row')).toBeGreaterThanOrEqual(42);
+    expect(await hitBox(page, 'tripwire-root', '.more-btn')).toBeGreaterThanOrEqual(42);
+    await openMore(page);
+    expect(
+      await hitBox(page, 'tripwire-root', '.sec:not([hidden]) > summary'),
+    ).toBeGreaterThanOrEqual(42);
+  });
+
+  test('rule 10: within 400 ms of the click the brief is there, as rows or their places', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    const t0 = Date.now();
+    await clickToolbar(worker);
+    await expect(page.locator('tripwire-root .brief > *').first()).toBeAttached({ timeout: 400 });
+    expect(Date.now() - t0).toBeLessThan(400);
+  });
+
+  test('no layout shift: a longer verdict arriving moves nothing below it', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.verdictLine).toHaveText('Nothing here looks wrong.');
+    const top = (): Promise<number> =>
+      p.root
+        .locator('.brief-row')
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().top);
+    const before = await top();
+    // What Granite's sentence does when it replaces the one written here: two lines for one.
+    await p.verdictLine.evaluate((el) => {
+      el.textContent = 'Two of six buyers say it never arrived. Take your time before buying here.';
+    });
+    const lines = await p.verdictLine.evaluate(
+      (el) => el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight),
+    );
+    expect(lines).toBeGreaterThan(2);
+    expect(await top()).toBe(before);
+  });
+
   test('rule 7: reopening a result already seen appears at once', async ({ page, worker }) => {
     await page.goto(`${SHOP}/cart.html`);
     await clickToolbar(worker);
@@ -1095,7 +1171,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto(`chrome-extension://${id}/options.html`);
       await expect(page.locator('#proxy')).toHaveValue('http://localhost:3001/classify');
       // [Ember, 30 Nov 2026] Every check starts on, and a switch is remembered.
-      await expect(page.locator('.switch.check[aria-checked="true"]')).toHaveCount(16);
+      await expect(page.locator('.switch.check[aria-checked="true"]')).toHaveCount(17);
       await page.screenshot({ path: `${SCREENS}/${scheme}-options.png` });
     });
   });

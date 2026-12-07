@@ -68,7 +68,7 @@ function makeCandidate(id = 'c1') {
 function buildTestServer(): http.Server {
   const BODY_LIMIT = 32 * 1024;
   const CANDIDATE_LIMIT = 25;
-  const RATE_LIMIT = 30;
+  const RATE_LIMIT = 120;
 
   interface RateEntry {
     count: number;
@@ -329,7 +329,7 @@ describe('proxy – origin check gives 403', () => {
 // ─── Rate limit logic (unit test) ─────────────────────────────────────────────
 
 describe('rate limit logic (unit test)', () => {
-  it('30 requests per minute per IP are allowed, 31st is rejected', () => {
+  it('120 requests per minute per IP are allowed, the 121st is rejected', () => {
     const rateMap = new Map<string, { count: number; resetAt: number }>();
     function checkRateLimit(ip: string): boolean {
       const now = Date.now();
@@ -337,9 +337,9 @@ describe('rate limit logic (unit test)', () => {
       if (!entry || now > entry.resetAt) entry = { count: 0, resetAt: now + 60_000 };
       entry.count++;
       rateMap.set(ip, entry);
-      return entry.count <= 30;
+      return entry.count <= 120;
     }
-    for (let i = 0; i < 30; i++) expect(checkRateLimit('1.2.3.4')).toBe(true);
+    for (let i = 0; i < 120; i++) expect(checkRateLimit('1.2.3.4')).toBe(true);
     expect(checkRateLimit('1.2.3.4')).toBe(false);
   });
 });

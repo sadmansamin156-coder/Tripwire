@@ -225,6 +225,25 @@ describe('buyers – the brief', () => {
     });
   });
 
+  // [Ember, 6 Dec 2026] The row holds its place from the start, so nothing below jumps.
+  it('holds its place while Granite reads, and stays when no review mentions delivery', () => {
+    const at = (buyersState: 'reading' | 'read', buyingPage = false) =>
+      buildBrief({ ...base, buyersState, buyingPage }).find((r) => r.key === 'delivery');
+    expect(at('reading')).toMatchObject({ state: 'clear', line: 'Granite is reading the reviews' });
+    expect(at('read')).toMatchObject({ state: 'clear', line: 'No review here mentions delivery' });
+    expect(at('read', true)).toMatchObject({
+      state: 'note',
+      line: 'No delivery date or returns policy stated',
+    });
+    // What the page states is shown at once, and the buyers' line joins it.
+    const stated = buildBrief({
+      ...base,
+      buyersState: 'reading',
+      delivery: { arrives: 'Arrives 12 to 15 Dec', shipping: null, returns: null },
+    }).find((r) => r.key === 'delivery');
+    expect(stated?.line).toBe('Arrives 12 to 15 Dec');
+  });
+
   it('nobody says on time: the row says what they do say; no reviews of delivery, no row', () => {
     expect(delivery(0, 0, 0, 2)).toMatchObject({
       state: 'note',

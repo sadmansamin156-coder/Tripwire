@@ -30,9 +30,29 @@
 
   --tw-rim: rgba(255, 255, 255, 0.6);
 
-  /* Radii: panel 22, inner 12 (concentric: 22 − padding, rounded). */
+  /* [Ember, 6 Dec 2026] Radii, from the panel's own corner by the concentric rule
+     (d = gap + border; d ≤ R/2 gives R − d; R/2 < d < R gives R/2 eased toward the
+     element's own; d ≥ R keeps its own). Panel R = 22. A card sits 16 in: 16 is past
+     R/2 = 11, so 11 eased toward its own 12 = 12. Rows (10) and controls (8) are never
+     within 22 of a corner, so they keep their own. A capsule is half its short side,
+     whatever its height: the pill, the tabs, a switch and its knob, a chip, a bar. */
   --tw-radius-panel: 22px;
   --tw-radius-inner: 12px;
+  --tw-radius-row: 10px;
+  --tw-radius-control: 8px;
+  --tw-radius-capsule: 999px;
+
+  /* [Ember, 6 Dec 2026] One spacing scale, in steps of two. */
+  --tw-s1: 2px;
+  --tw-s2: 4px;
+  --tw-s3: 6px;
+  --tw-s4: 8px;
+  --tw-s5: 10px;
+  --tw-s6: 12px;
+  --tw-s7: 14px;
+  --tw-s8: 16px;
+  --tw-s10: 20px;
+  --tw-s14: 28px;
 
   /* Shadows */
   --tw-shadow-panel: 0 12px 40px rgba(0, 0, 0, 0.18);
@@ -40,19 +60,22 @@
 
   /* Typography */
   --tw-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  /* [Ember, 6 Dec 2026] Four sizes, and the dial's numeral. */
   --tw-size-score: 44px;
   --tw-size-title: 15px;
-  --tw-size-row-title: 13px;
-  --tw-size-row-body: 13px;
+  --tw-size-body: 13px;
+  --tw-size-small: 12px;
   --tw-size-meta: 11px;
 
   /* Motion. [E] Springs are critically damped for chrome (0.4% overshoot, ratio
      0.86, response 0.42 s); the brief's 15% overshoot reads as jiggle. Markers keep
      a slight overshoot (4%, ratio 0.7), as §7.4 asks. Both generated, not hand-drawn. */
-  --tw-dur-enter: 600ms;
-  --tw-dur-exit: 200ms;
-  --tw-dur-stagger: 140ms;
-  --tw-dur-pop: 560ms;
+  /* [Ember, 6 Dec 2026] Two durations: fast answers a press, the other changes a
+     state. The spring has its own length, and a waiting loop turns once in its own. */
+  --tw-dur-fast: 150ms;
+  --tw-dur: 260ms;
+  --tw-dur-spring: 520ms;
+  --tw-dur-loop: 1.4s;
   --tw-spring: linear(
     0,
     0.063,

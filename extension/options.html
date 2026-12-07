@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Tripwire Settings</title>
+    <title>Tripwire: all settings</title>
     <link rel="stylesheet" href="options.css" />
     <script src="options.js" type="module"></script>
   </head>
@@ -23,7 +23,7 @@
             stroke-linejoin="round"
           />
         </svg>
-        <h1>Tripwire Settings</h1>
+        <h1>Tripwire: all settings</h1>
       </header>
 
       <h2 id="granite-h">IBM Granite</h2>
@@ -114,252 +114,10 @@
         one from the panel with its pause symbol.
       </p>
 
-      <!-- [Ember, 30 Nov 2026] Each check can be switched off; all start on. -->
-      <h2 id="checks-h">Checks</h2>
-      <section class="group" aria-labelledby="checks-h">
-        <div class="cell">
-          <label id="chk-site-label" for="chk-site">Site check</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-site"
-            data-check="site"
-            aria-checked="true"
-            aria-labelledby="chk-site-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-payment-label" for="chk-payment">Payment check</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-payment"
-            data-check="payment"
-            aria-checked="true"
-            aria-labelledby="chk-payment-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <!-- [Ember, 6 Dec 2026] What the page states on delivery and returns, and how past
-             buyers' deliveries went. -->
-        <div class="cell">
-          <label id="chk-delivery-label" for="chk-delivery">Delivery and returns</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-delivery"
-            data-check="delivery"
-            aria-checked="true"
-            aria-labelledby="chk-delivery-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-price_bait-label" for="chk-price_bait">Price catches</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-price_bait"
-            data-check="price_bait"
-            aria-checked="true"
-            aria-labelledby="chk-price_bait-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-deals-label" for="chk-deals">Deal maths</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-deals"
-            data-check="deals"
-            aria-checked="true"
-            aria-labelledby="chk-deals-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-trackers-label" for="chk-trackers">Trackers</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-trackers"
-            data-check="trackers"
-            aria-checked="true"
-            aria-labelledby="chk-trackers-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-reviews-label" for="chk-reviews">Review check</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-reviews"
-            data-check="reviews"
-            aria-checked="true"
-            aria-labelledby="chk-reviews-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-history-label" for="chk-history">Remember claims across visits</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-history"
-            data-check="history"
-            aria-checked="true"
-            aria-labelledby="chk-history-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-hidden_costs-label" for="chk-hidden_costs">Hidden fees</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-hidden_costs"
-            data-check="hidden_costs"
-            aria-checked="true"
-            aria-labelledby="chk-hidden_costs-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-fake_urgency-label" for="chk-fake_urgency">Countdowns</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-fake_urgency"
-            data-check="fake_urgency"
-            aria-checked="true"
-            aria-labelledby="chk-fake_urgency-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-false_scarcity-label" for="chk-false_scarcity">Pressure tactics</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-false_scarcity"
-            data-check="false_scarcity"
-            aria-checked="true"
-            aria-labelledby="chk-false_scarcity-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-obstruction-label" for="chk-obstruction">Hard to cancel</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-obstruction"
-            data-check="obstruction"
-            aria-checked="true"
-            aria-labelledby="chk-obstruction-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-confirmshaming-label" for="chk-confirmshaming">Guilt-trip wording</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-confirmshaming"
-            data-check="confirmshaming"
-            aria-checked="true"
-            aria-labelledby="chk-confirmshaming-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-sneaking-label" for="chk-sneaking">Pre-ticked boxes</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-sneaking"
-            data-check="sneaking"
-            aria-checked="true"
-            aria-labelledby="chk-sneaking-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-trick_wording-label" for="chk-trick_wording">Confusing wording</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-trick_wording"
-            data-check="trick_wording"
-            aria-checked="true"
-            aria-labelledby="chk-trick_wording-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-forced_continuity-label" for="chk-forced_continuity"
-            >Hidden subscriptions</label
-          >
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-forced_continuity"
-            data-check="forced_continuity"
-            aria-checked="true"
-            aria-labelledby="chk-forced_continuity-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-        <div class="cell">
-          <label id="chk-disguised_ads-label" for="chk-disguised_ads">Hidden ads</label>
-          <button
-            type="button"
-            role="switch"
-            class="switch check"
-            id="chk-disguised_ads"
-            data-check="disguised_ads"
-            aria-checked="true"
-            aria-labelledby="chk-disguised_ads-label"
-          >
-            <span class="knob"></span>
-          </button>
-        </div>
-      </section>
+      <!-- [Ember, 30 Nov 2026] Each check can be switched off; all start on.
+           [Ember, 6 Dec 2026] Drawn by options.ts from the same list as the panel's Settings
+           tab (settings.ts), so the groups, labels and order are the panel's. -->
+      <div id="checks"></div>
       <p class="footnote">
         Deal maths works out what offers such as "Buy 2, get 1 free" really cost. Trackers lists the
         advertising, analytics and session-recording services the page has loaded, and what loads
@@ -369,8 +127,9 @@
         would go and how the site asks to be paid. None of these changes the Trust Score.
       </p>
       <p class="footnote">
-        Remember claims keeps a page's countdowns, stock claims, prices and scores on this computer
-        only, so Tripwire can tell when a deadline that ran out comes back or a sale never ends.
+        Remember across visits keeps a page's countdowns, stock claims, prices and scores on this
+        computer only, so Tripwire can tell when a deadline that ran out comes back or a sale never
+        ends.
         <button type="button" class="link" id="forget">Forget everything remembered</button>
         <span id="forget-note" aria-live="polite"></span>
       </p>

@@ -4,7 +4,10 @@
 // two cannot disagree. Everything lives in chrome.storage.local, on this device.
 import { SITE_PREFIX } from './siteHistory.js';
 
-export type CheckGroup = 'Tricks' | 'Prices' | 'Site' | 'Tracking' | 'Memory';
+/** The groups, in the order both settings places show them. Memory is last: the panel
+ *  puts its Forget button there. */
+export const CHECK_GROUPS = ['Tricks', 'Prices', 'Site', 'Tracking', 'Memory'] as const;
+export type CheckGroup = (typeof CHECK_GROUPS)[number];
 
 /** Every check the buyer can switch off, with the label its switch carries. Stored as
  *  the list that is off (`checksOff`), so a check added later starts on for everyone. */
@@ -25,7 +28,7 @@ export const CHECKS: { id: string; label: string; group: CheckGroup }[] = [
   { id: 'delivery', label: 'Delivery and returns', group: 'Site' },
   { id: 'reviews', label: 'Review check', group: 'Site' },
   { id: 'trackers', label: 'Trackers', group: 'Tracking' },
-  { id: 'history', label: 'Remember claims across visits', group: 'Memory' },
+  { id: 'history', label: 'Remember across visits', group: 'Memory' },
 ];
 
 export async function readChecksOff(): Promise<Set<string>> {

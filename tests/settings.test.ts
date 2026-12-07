@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   CHECKS,
+  CHECK_GROUPS,
   readChecksOff,
   readFindingPrefs,
   rememberedSites,
@@ -36,12 +37,14 @@ afterEach(() => {
 });
 
 describe('settings', () => {
-  it('lists every check the settings page has a switch for, with its label', () => {
-    const html = readFileSync('extension/options.html', 'utf8').replace(/\s+/g, ' ');
-    const ids = [...html.matchAll(/id="chk-([a-z_]+)"/g)].map((m) => m[1]);
-    expect(CHECKS.map((c) => c.id).sort()).toEqual([...ids].sort());
-    for (const c of CHECKS)
-      expect(html, c.id).toMatch(new RegExp(`for="chk-${c.id}" ?> ?${c.label} ?</label`));
+  // [Ember, 6 Dec 2026] The settings page draws its switches from this list (Step 12),
+  // so there is no second, hand-written list to drift from it.
+  it('is the one list of checks: the page holds none of its own, and every group is shown', () => {
+    const html = readFileSync('extension/options.html', 'utf8');
+    expect(html).not.toMatch(/id="chk-/);
+    expect(html).toContain('id="checks"');
+    expect([...new Set(CHECKS.map((c) => c.group))]).toEqual([...CHECK_GROUPS]);
+    expect(new Set(CHECKS.map((c) => c.id)).size).toBe(CHECKS.length);
   });
 
   it('keeps the list of checks that are off, so a new check starts on', async () => {

@@ -6,7 +6,7 @@ import { DEFAULT_PROXY_URL } from './config.js';
 import { forgetHistory } from './proof/history.js';
 import { SITE_PREFIX, siteOf, type Visit } from './siteHistory.js';
 // [Ember, 6 Dec 2026] The checks are read and written through the module the panel uses.
-import { readChecksOff, setCheck } from './settings.js';
+import { CHECKS, CHECK_GROUPS, readChecksOff, setCheck } from './settings.js';
 import { PRIVACY, PRIVACY_PARTS } from './privacyText.js';
 
 const form = document.getElementById('proxy-form') as HTMLFormElement;
@@ -71,6 +71,38 @@ input.addEventListener('input', () => {
 
 // [Ember, 30 Nov 2026] Checks the shopper can switch off. Stored as the list that is
 // off, so a check added later starts on for everyone.
+// [Ember, 6 Dec 2026] The switches are drawn from the list the panel's Settings tab
+// uses: the same groups, labels and order in both places.
+const checksBox = document.getElementById('checks') as HTMLDivElement;
+for (const name of CHECK_GROUPS) {
+  const id = `grp-${name.toLowerCase()}-h`;
+  const title = document.createElement('h2');
+  title.id = id;
+  title.textContent = name;
+  const group = document.createElement('section');
+  group.className = 'group';
+  group.setAttribute('aria-labelledby', id);
+  for (const c of CHECKS.filter((check) => check.group === name)) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    const label = document.createElement('label');
+    label.id = `chk-${c.id}-label`;
+    label.htmlFor = `chk-${c.id}`;
+    label.textContent = c.label;
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'switch check';
+    sw.id = `chk-${c.id}`;
+    sw.dataset.check = c.id;
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', 'true');
+    sw.setAttribute('aria-labelledby', label.id);
+    sw.appendChild(Object.assign(document.createElement('span'), { className: 'knob' }));
+    cell.append(label, sw);
+    group.appendChild(cell);
+  }
+  checksBox.append(title, group);
+}
 const checks = Array.from(document.querySelectorAll<HTMLButtonElement>('.switch.check'));
 
 async function loadChecks(): Promise<void> {

@@ -2110,6 +2110,29 @@ test.describe('settings in the panel', () => {
     await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
   });
 
+  // [Ember, 6 Dec 2026] Step 12: the settings page has the panel's groups, labels and order.
+  test('the settings page lists the checks as the panel does, group for group', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const root = await openSettings(page);
+    const groups = ['Tricks', 'Prices', 'Site', 'Tracking', 'Memory'];
+    const heads = await root.locator('.more-body:not([hidden]) > h3.sect').allTextContents();
+    expect(heads.slice(0, 5)).toEqual(groups);
+    const inPanel = await root.locator('.set-row:has(.switch) .set-label').allTextContents();
+    const id = new URL(worker.url()).host;
+    await page.goto(`chrome-extension://${id}/options.html`);
+    await expect(page).toHaveTitle('Tripwire: all settings');
+    await expect(page.locator('#checks > h2')).toHaveText(groups);
+    const onPage = await page.locator('#checks label').allTextContents();
+    expect(onPage).toHaveLength(17);
+    // The panel has one switch more, after the checks: "Show low-confidence findings".
+    expect(inPanel.slice(0, 17)).toEqual(onPage);
+  });
+
   // [Ember, 6 Dec 2026] One source for the privacy wording: the panel and the settings
   // page say the same four things, word for word.
   test('Your data in the panel and Privacy on the settings page read the same', async ({

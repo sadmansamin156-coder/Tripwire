@@ -1,4 +1,6 @@
-/* Tripwire – options.css (Ember, 30 Nov 2026). iOS inset-grouped settings, both themes. */
+/* Tripwire – options.css (Ember, 30 Nov 2026). iOS inset-grouped settings, both themes.
+   [Ember, 6 Dec 2026] The accent is the panel's: ink on a light page, bone on a dark one.
+   Colour is kept for a reading (a warning, a score), as on the instrument. */
 :root {
   color-scheme: light dark;
   --bg: #f2f2f7;
@@ -8,9 +10,10 @@
   --separator: rgba(60, 60, 67, 0.29);
   --field: rgba(118, 118, 128, 0.12);
   --off: rgba(118, 118, 128, 0.16);
-  --on: #34c759;
-  --accent: #0a84ff;
-  --accent-tint: rgba(10, 132, 255, 0.14);
+  --on: #1d1d1f;
+  --knob-on: #ffffff;
+  --accent: #1d1d1f;
+  --accent-tint: rgba(29, 29, 31, 0.08);
   --red: #ff3b30;
   --danger: #d70015;
   --ok: #248a3d;
@@ -25,9 +28,10 @@
     --separator: rgba(84, 84, 88, 0.6);
     --field: rgba(118, 118, 128, 0.24);
     --off: rgba(118, 118, 128, 0.32);
-    --on: #30d158;
-    --accent: #409cff;
-    --accent-tint: rgba(64, 156, 255, 0.18);
+    --on: #ece8df;
+    --knob-on: #1c1c1e;
+    --accent: #ece8df;
+    --accent-tint: rgba(236, 232, 223, 0.11);
     --red: #ff453a;
     --danger: #ff6961;
     --ok: #30d158;
@@ -211,6 +215,7 @@ input[type='search']:focus-visible {
 }
 .switch[aria-checked='true'] .knob {
   transform: translateX(20px);
+  background: var(--knob-on);
 }
 /* [Ember] 44pt target (motion rule 8), and the knob widens toward its travel while
    pressed, as Apple's switch does. */
@@ -265,6 +270,8 @@ input[type='search']:focus-visible {
   font: inherit;
   font-weight: 500;
   color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .link::after {
   content: '';

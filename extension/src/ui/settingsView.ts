@@ -4,6 +4,7 @@
 // settings page, one press further. Its styles are in panel.ts, with the panel's own.
 import {
   CHECKS,
+  CHECK_GROUPS,
   readChecksOff,
   readFindingPrefs,
   rememberedSites,
@@ -75,12 +76,9 @@ export async function renderSettings(root: HTMLElement, onChange: () => void): P
   };
   root.replaceChildren();
 
-  for (const name of ['Tricks', 'Prices', 'Site', 'Tracking'] satisfies CheckGroup[]) {
-    root.append(
-      heading(name),
-      group(...CHECKS.filter((c) => c.group === name).map((c) => check(c.id, c.label))),
-    );
-  }
+  const rows = (name: CheckGroup): HTMLElement[] =>
+    CHECKS.filter((c) => c.group === name).map((c) => check(c.id, c.label));
+  for (const name of CHECK_GROUPS.slice(0, -1)) root.append(heading(name), group(...rows(name)));
 
   // Memory: what Tripwire keeps between visits, and the way to clear it.
   const forget = el('button', 'tinted set-forget');
@@ -100,7 +98,7 @@ export async function renderSettings(root: HTMLElement, onChange: () => void): P
   });
   const forgetRow = el('div', 'set-row');
   forgetRow.appendChild(forget);
-  root.append(heading('Memory'), group(check('history', 'Remember across visits'), forgetRow));
+  root.append(heading('Memory'), group(...rows('Memory'), forgetRow));
 
   root.append(
     heading('Findings'),

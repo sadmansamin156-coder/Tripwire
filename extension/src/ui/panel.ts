@@ -485,11 +485,10 @@ ${REPORT_CSS}
 .trackers .icon { margin-top: 2px; align-self: flex-start; }
 .trk-foot, .foot { margin: 6px 14px 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
 /* [Ember, 1 Dec 2026] Review check: rows that take the shopper to the reviews. */
-:is(.reviews, .dlv, .say, .stated) .row { gap: 8px; }
-:is(.reviews, .dlv, .say, .stated) .row + .row::before { left: 38px; }
-:is(.reviews, .dlv, .say, .stated) .icon { margin-top: 2px; align-self: flex-start; }
-:is(.reviews, .dlv, .say, .stated) .conf { color: var(--tw-accent); }
-.rev-foot + .say-h { margin-top: 16px; }
+:is(.reviews, .dlv, .stated) .row { gap: 8px; }
+:is(.reviews, .dlv, .stated) .row + .row::before { left: 38px; }
+:is(.reviews, .dlv, .stated) .icon { margin-top: 2px; align-self: flex-start; }
+:is(.reviews, .dlv, .stated) .conf { color: var(--tw-accent); }
 /* "After you pressed Reject": facts, like the tracker list. */
 .reject .row { gap: 8px; cursor: default; }
 .reject .row + .row::before { left: 38px; }
@@ -1001,8 +1000,6 @@ const PANEL_HTML = `
         <div class="card rev-chart" hidden></div>
         <div class="group reviews" role="group" aria-labelledby="tw-sec-reviews" hidden></div>
         <p class="foot rev-foot" hidden></p>
-        <h3 class="sect say-h" id="tw-say-h" hidden>What buyers say</h3>
-        <div class="group say" role="list" aria-labelledby="tw-say-h" hidden></div>
       `,
       )}${sec(
         'delivery',
@@ -2492,7 +2489,7 @@ function renderReviews(notes: ReviewView[], source: string | null): void {
 /** Shows which of a note's places the page is now showing, e.g. "2 of 3". */
 export function setReviewStep(id: string, step: number, count: number): void {
   const row = refs?.moreView.querySelector<HTMLElement>(
-    `:is(.reviews, .dlv, .say, .stated) [data-id="${CSS.escape(id)}"] .conf`,
+    `:is(.reviews, .dlv, .stated) [data-id="${CSS.escape(id)}"] .conf`,
   );
   if (row) row.textContent = count > 1 ? `${String(step)} of ${String(count)}` : 'Shown';
 }
@@ -2533,78 +2530,55 @@ function renderStated(view: PanelView['delivery']): void {
 
 let buyersKey = '';
 
-/** [Ember, 6 Dec 2026] What past buyers say. Under Delivery: a bar for each outcome
- *  the reviews report, the times they state, and one of their own sentences for each.
- *  Under Reviews: what they praise and complain of. A press visits the reviews. */
+/** [Ember, 6 Dec 2026] How past buyers' deliveries went, under Delivery: a bar for each
+ *  outcome the reviews report, the times they state, and one of their own sentences for
+ *  each. A press visits the reviews. */
 function renderBuyers(view: BuyersView | null): void {
   if (!refs) return;
   const key = JSON.stringify(view);
   if (key === buyersKey) return;
   buyersKey = key;
   const more = refs.moreView;
-  const [head, chart, list, foot, sayHead, say] = [
-    '.dlv-h',
-    '.dlv-chart',
-    '.dlv',
-    '.dlv-foot',
-    '.say-h',
-    '.say',
-  ].map((sel) => q(more, sel));
-  if (!head || !chart || !list || !foot || !sayHead || !say) return;
+  const chart = q(more, '.dlv-chart');
+  const list = q(more, '.dlv');
+  const foot = q(more, '.dlv-foot');
   const sorted = view?.delivery ?? [];
-  const points = view?.points ?? [];
-  for (const el of [head, chart, list, foot]) el.hidden = sorted.length === 0;
-  for (const el of [sayHead, say]) el.hidden = points.length === 0;
+  for (const el of [q(more, '.dlv-h'), chart, list, foot]) el.hidden = sorted.length === 0;
   list.replaceChildren();
-  say.replaceChildren();
-  if (!view) return;
-
-  const row = (id: string, title: string, conf: string, quote: string, what: string): void => {
+  if (!view || sorted.length === 0) return;
+  chart.innerHTML =
+    barChart(
+      sorted.map((d) => ({
+        label: d.label,
+        value: d.count,
+        shown: String(d.count),
+        title: `${d.label}: ${plural(d.count, 'review', 'reviews')}`,
+      })),
+      'How past deliveries went',
+    ) + (view.times ? `<p class="ch-note">${view.times}</p>` : '');
+  chart.querySelectorAll<HTMLElement>('.ch-row').forEach((li, i) => {
+    li.dataset.outcome = sorted[i]?.id.slice(4) ?? '';
+  });
+  for (const d of sorted) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'row buyer';
-    btn.dataset.id = id;
+    btn.dataset.id = d.id;
     btn.setAttribute('role', 'listitem');
     btn.innerHTML =
       `<span class="icon" aria-hidden="true">${icons.review}</span>` +
       '<span class="main"><span class="head"><span class="title"></span><span class="conf"></span></span><span class="expl"></span></span>';
-    q(btn, '.title').textContent = title;
-    q(btn, '.conf').textContent = conf;
-    q(btn, '.expl').textContent = quote ? `“${quote}”` : '';
+    q(btn, '.title').textContent = d.label;
+    q(btn, '.conf').textContent = d.count > 1 ? `View ${String(d.count)}` : 'View';
+    q(btn, '.expl').textContent = d.quote ? `“${d.quote}”` : '';
     btn.setAttribute(
       'aria-label',
-      `${what}: ${title}. A buyer wrote: ${quote} Shows it on the page.`,
+      `Delivery: ${d.label}. A buyer wrote: ${d.quote} Shows it on the page.`,
     );
-    btn.addEventListener('click', () => callbacks?.activate(id));
-    (id.startsWith('buy:') ? list : say).appendChild(btn);
-  };
-
-  if (sorted.length > 0) {
-    chart.innerHTML =
-      barChart(
-        sorted.map((d) => ({
-          label: d.label,
-          value: d.count,
-          shown: String(d.count),
-          title: `${d.label}: ${plural(d.count, 'review', 'reviews')}`,
-        })),
-        'How past deliveries went',
-      ) + (view.times ? `<p class="ch-note">${view.times}</p>` : '');
-    chart.querySelectorAll<HTMLElement>('.ch-row').forEach((li, i) => {
-      li.dataset.outcome = sorted[i]?.id.slice(4) ?? '';
-    });
-    for (const d of sorted)
-      row(d.id, d.label, d.count > 1 ? `View ${String(d.count)}` : 'View', d.quote, 'Delivery');
-    foot.textContent = `Sorted from ${String(view.mention)} of ${String(view.total)} reviews on this page that mention delivery, by IBM Granite.`;
+    btn.addEventListener('click', () => callbacks?.activate(d.id));
+    list.appendChild(btn);
   }
-  for (const p of points)
-    row(
-      p.id,
-      p.line,
-      `${String(p.count)} of ${String(view.total)}`,
-      p.quote,
-      p.kind === 'praise' ? 'Buyers praise' : 'Buyers complain',
-    );
+  foot.textContent = `Sorted from ${String(view.mention)} of ${String(view.total)} reviews on this page that mention delivery, by IBM Granite.`;
 }
 
 // ── Views (Ember, 6 Dec 2026) ───────────────────────────────────────────────

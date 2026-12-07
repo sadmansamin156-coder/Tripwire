@@ -22,7 +22,7 @@ const shown = (el: Element): boolean =>
 const fixture = (): { text: string; el: Element }[] => reviewTexts(page(), shown);
 
 const five = ['a good one', 'fine', 'it took 9 days', 'lovely', 'ok'];
-const none: BuyersReply = { delivery: [], points: [] };
+const none: BuyersReply = { delivery: [] };
 
 describe('buyers – the reviews that are sent', () => {
   it('sends the reviews a shopper can see, and never hidden text', () => {
@@ -69,12 +69,10 @@ describe('buyers – Granite held to the reviews', () => {
           { i: 3, outcome: 'on_time', days: null },
           { i: 6, outcome: 'not_arrived', days: null },
         ],
-        points: [{ kind: 'praise', line: 'Smells lovely', reviews: [4, 9] }],
       },
       five,
     );
     expect(tidy.delivery).toEqual([{ i: 3, outcome: 'late', days: 9 }]);
-    expect(tidy.points).toEqual([{ kind: 'praise', line: 'Smells lovely', reviews: [4] }]);
   });
 
   it('keeps a day count only when the review states it', () => {
@@ -84,39 +82,10 @@ describe('buyers – Granite held to the reviews', () => {
           { i: 3, outcome: 'late', days: 14 },
           { i: 1, outcome: 'on_time', days: 2 },
         ],
-        points: [],
       },
       five,
     );
     expect(tidy.delivery.map((d) => d.days)).toEqual([null, null]);
-  });
-
-  it('drops a point with a number its reviews do not hold, or with a legal word', () => {
-    const tidy = tidyBuyers(
-      {
-        delivery: [],
-        points: [
-          { kind: 'complaint', line: 'Broke after 30 days', reviews: [1, 2] },
-          { kind: 'complaint', line: 'The reviews look fake', reviews: [1, 2] },
-          { kind: 'complaint', line: 'Slow: it took 9 days', reviews: [3] },
-        ],
-      },
-      five,
-    );
-    expect(tidy.points.map((p) => p.line)).toEqual(['Slow: it took 9 days']);
-  });
-
-  it('drops a point only one review makes when ten or more were sent', () => {
-    const ten = Array.from({ length: 10 }, (_, i) => `review ${String(i)}`);
-    const reply: BuyersReply = {
-      delivery: [],
-      points: [
-        { kind: 'praise', line: 'Smells lovely', reviews: [2] },
-        { kind: 'complaint', line: 'Smaller than pictured', reviews: [3, 4] },
-      ],
-    };
-    expect(tidyBuyers(reply, ten).points.map((p) => p.line)).toEqual(['Smaller than pictured']);
-    expect(tidyBuyers(reply, five).points).toHaveLength(2);
   });
 
   it('an unreachable or babbling Granite gives nothing', async () => {
@@ -128,29 +97,19 @@ describe('buyers – Granite held to the reviews', () => {
     expect(await readBuyers(five, 'ollama', babble as unknown as typeof fetch)).toEqual(none);
   });
 
-  it('a badly written point costs that point, not the deliveries', () => {
+  it('a badly formed entry costs that entry, not the others', () => {
     const answer = usable({
       delivery: [
         { i: 3, outcome: 'late', days: 9 },
         { i: 2, outcome: 'lost in the post', days: null },
       ],
-      points: [
-        { kind: 'praise', line: 'x'.repeat(140), reviews: [1] },
-        {
-          kind: 'complaint',
-          line: 'a line that simply copies a whole review out word for word and runs on',
-          reviews: [2],
-        },
-        { kind: 'complaint', line: 'Smaller than the photos suggest', reviews: [4, 5] },
-      ],
     });
     expect(answer.delivery).toEqual([{ i: 3, outcome: 'late', days: 9 }]);
-    expect(answer.points.map((p) => p.line)).toEqual(['Smaller than the photos suggest']);
-    expect(usable('nonsense')).toEqual({ delivery: [], points: [] });
+    expect(usable('nonsense')).toEqual({ delivery: [] });
   });
 
   it('reads a good answer, and sends the reviews numbered', async () => {
-    const answer: BuyersReply = { delivery: [{ i: 3, outcome: 'late', days: 9 }], points: [] };
+    const answer: BuyersReply = { delivery: [{ i: 3, outcome: 'late', days: 9 }] };
     const ok = vi.fn(
       async () => new Response(JSON.stringify({ message: { content: JSON.stringify(answer) } })),
     );
@@ -201,7 +160,7 @@ describe('buyers – the fixture, sorted and counted', () => {
   });
 
   it('one stated time reads as one number', () => {
-    const one = buildBuyers({ delivery: [{ i: 1, outcome: 'late', days: 9 }], points: [] }, [
+    const one = buildBuyers({ delivery: [{ i: 1, outcome: 'late', days: 9 }] }, [
       texts[0]?.el as Element,
     ]);
     expect(buyersView(one).times).toBe('Stated times: 9 days');
@@ -273,42 +232,5 @@ describe('buyers – the brief', () => {
     });
     expect(delivery(0, 0, 0)).toBeUndefined();
     expect(buildBrief(base).find((r) => r.key === 'delivery')).toBeUndefined();
-  });
-
-  it('a clear Reviews row names the commonest complaint; a quarter makes it a note', () => {
-    const reviews = (count: number) =>
-      buildBrief({
-        ...base,
-        buyers: { total: 20, delivery: [], topComplaint: { line: 'Smaller than pictured', count } },
-      }).find((r) => r.key === 'reviews');
-    expect(reviews(3)).toMatchObject({
-      state: 'clear',
-      line: 'Reviews found; nothing odd measured. Most common complaint: Smaller than pictured',
-    });
-    expect(reviews(5)?.state).toBe('note');
-    // A measured warning is never softened into a complaint line.
-    const warned = buildBrief({
-      ...base,
-      reviews: [{ title: 'Says 4.8 stars; its own breakdown averages 3.2' }],
-      buyers: { total: 20, delivery: [], topComplaint: { line: 'Smaller', count: 9 } },
-    }).find((r) => r.key === 'reviews');
-    expect(warned).toMatchObject({
-      state: 'warning',
-      line: 'Says 4.8 stars; its own breakdown averages 3.2',
-    });
-  });
-
-  it('picks the complaint most reviews make', () => {
-    const el = document.createElement('p');
-    const brief = buyersBrief({
-      total: 9,
-      delivery: [],
-      points: [
-        { kind: 'praise', line: 'Smells lovely', count: 5, els: [el] },
-        { kind: 'complaint', line: 'Faint scent', count: 1, els: [el] },
-        { kind: 'complaint', line: 'Smaller than pictured', count: 3, els: [el] },
-      ],
-    });
-    expect(brief.topComplaint).toEqual({ line: 'Smaller than pictured', count: 3 });
   });
 });

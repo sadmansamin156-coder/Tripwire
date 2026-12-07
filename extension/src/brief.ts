@@ -38,17 +38,16 @@ export interface BriefInput {
   pending: number;
   /** [Ember, 6 Dec 2026] Checks the buyer switched off: a row that always answers says so. */
   off: string[];
-  /** [Ember, 6 Dec 2026] What past buyers' reviews on the page say, as Granite sorted
-   *  them: reviews read, delivery outcomes with their counts, the commonest complaint. */
   /** [Ember, 6 Dec 2026] What the page states on delivery and returns, each in its
    *  short form, and whether this is a page a purchase passes through. */
   delivery?: { arrives: string | null; shipping: string | null; returns: string | null } | null;
   buyingPage: boolean;
+  /** [Ember, 6 Dec 2026] What past buyers' reviews on the page say, as Granite sorted
+   *  them: reviews read, and the delivery outcomes with their counts. */
   buyers?:
     | {
         total: number;
         delivery: { outcome: string; count: number }[];
-        topComplaint?: { line: string; count: number } | undefined;
       }
     | undefined;
 }
@@ -157,18 +156,6 @@ function reviewsRow(input: BriefInput): BriefRow | null {
   return row('clear', 'Reviews found; nothing odd measured');
 }
 
-/** A clear Reviews row names the commonest complaint; a quarter of the reviews saying
- *  it makes the row a note. */
-function withComplaint(r: BriefRow | null, input: BriefInput): BriefRow | null {
-  const top = input.buyers?.topComplaint;
-  if (r?.state !== 'clear' || !top || !input.buyers) return r;
-  return {
-    ...r,
-    state: top.count * 4 >= input.buyers.total ? 'note' : 'clear',
-    line: `${r.line}. Most common complaint: ${top.line}`,
-  };
-}
-
 /** What the page states on delivery and returns, then how past buyers' deliveries
  *  went. Shown when either has something to say, or on a buying page, where saying
  *  nothing is itself worth knowing. Buyers' outcomes alone decide a warning. */
@@ -216,7 +203,7 @@ export function buildBrief(input: BriefInput): BriefRow[] {
     trackersRow(input),
     pressureRow(input),
     priceRow(input),
-    withComplaint(reviewsRow(input), input),
+    reviewsRow(input),
     deliveryRow(input),
   ].filter((r): r is BriefRow => r !== null);
 }

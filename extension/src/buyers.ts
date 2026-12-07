@@ -10,7 +10,6 @@ export interface Buyers {
   total: number;
   /** One per outcome that any review reports, in the order shown. */
   delivery: { outcome: DeliveryOutcome; count: number; days: number[]; els: Element[] }[];
-  points: { kind: 'praise' | 'complaint'; line: string; count: number; els: Element[] }[];
 }
 
 export const OUTCOME_ORDER: DeliveryOutcome[] = ['on_time', 'late', 'not_arrived', 'damaged'];
@@ -36,16 +35,10 @@ export function buildBuyers(reply: BuyersReply, els: Element[]): Buyers {
       els: said.flatMap((d) => at(d.i)),
     };
   }).filter((d) => d.count > 0);
-  const points = reply.points
-    .map((p) => {
-      const named = p.reviews.flatMap(at);
-      return { kind: p.kind, line: p.line, count: named.length, els: named };
-    })
-    .filter((p) => p.count > 0);
-  return { total: els.length, delivery, points };
+  return { total: els.length, delivery };
 }
 
-/** What the panel draws. Ids: `buy:<outcome>` and `say:<n>`. */
+/** What the panel draws. Ids: `buy:<outcome>`. */
 export interface BuyersView {
   total: number;
   /** Reviews that speak of delivery. */
@@ -53,13 +46,6 @@ export interface BuyersView {
   delivery: { id: string; label: string; count: number; quote: string }[];
   /** "Stated times: 5 to 21 days", or null when no review states one. */
   times: string | null;
-  points: {
-    id: string;
-    kind: 'praise' | 'complaint';
-    line: string;
-    count: number;
-    quote: string;
-  }[];
 }
 
 /** A review's own words, as they are on the page now. */
@@ -85,33 +71,22 @@ export function buyersView(b: Buyers): BuyersView {
       days.length === 0
         ? null
         : `Stated times: ${min === max ? String(min) : `${String(min)} to ${String(max)}`} days`,
-    points: b.points.map((p, i) => ({
-      id: `say:${String(i)}`,
-      kind: p.kind,
-      line: p.line,
-      count: p.count,
-      quote: quote(p.els[0]),
-    })),
   };
 }
 
 /** The elements a buyers row visits, by the row's id. */
 export function buyersEls(b: Buyers, id: string): Element[] | null {
   if (id.startsWith('buy:')) return b.delivery.find((d) => `buy:${d.outcome}` === id)?.els ?? null;
-  if (id.startsWith('say:')) return b.points[Number(id.slice(4))]?.els ?? null;
   return null;
 }
 
-/** What the brief needs: the counts, and the complaint most reviews name. */
+/** What the brief needs: the reviews read and the outcomes with their counts. */
 export function buyersBrief(b: Buyers): {
   total: number;
   delivery: { outcome: string; count: number }[];
-  topComplaint?: { line: string; count: number } | undefined;
 } {
-  const top = b.points.filter((p) => p.kind === 'complaint').sort((x, y) => y.count - x.count)[0];
   return {
     total: b.total,
     delivery: b.delivery.map(({ outcome, count }) => ({ outcome, count })),
-    topComplaint: top && { line: top.line, count: top.count },
   };
 }

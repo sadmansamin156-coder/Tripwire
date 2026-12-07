@@ -719,7 +719,7 @@ async function addBuyers(token: number): Promise<void> {
     reply,
     texts.map((t) => t.el),
   );
-  if (buyers.delivery.length === 0 && buyers.points.length === 0) return;
+  if (buyers.delivery.length === 0) return;
   current = { ...scan, buyers };
   if (resultCache.get(location.href)) resultCache.set(location.href, current);
   if (isPanelOpen()) render(false);

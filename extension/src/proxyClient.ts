@@ -173,15 +173,6 @@ const BuyersSchema = z.object({
       }),
     )
     .max(40),
-  points: z
-    .array(
-      z.object({
-        kind: z.enum(['praise', 'complaint']),
-        line: z.string().max(100),
-        reviews: z.array(z.number().int().min(1).max(40)).min(1).max(40),
-      }),
-    )
-    .max(4),
 });
 export type BuyersReply = z.infer<typeof BuyersSchema>;
 export type DeliveryOutcome = BuyersReply['delivery'][number]['outcome'];

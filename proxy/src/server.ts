@@ -9,6 +9,7 @@ import { callGranite, describeBackend, selectBackend } from './granite.js';
 import { ReportRequestSchema, writeSummary } from './report.js';
 import { VerdictRequestSchema, writeVerdict } from './verdict.js';
 import { DomainRequestSchema, lookUpDomain } from './domainAge.js';
+import { BuyersRequestSchema, readBuyers } from './buyers.js';
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 
@@ -133,7 +134,8 @@ const server = http.createServer((req, res) => {
     (req.url !== '/classify' &&
       req.url !== '/report' &&
       req.url !== '/domain' &&
-      req.url !== '/verdict')
+      req.url !== '/verdict' &&
+      req.url !== '/buyers')
   ) {
     sendJson(res, 404, { error: 'Not found' }, cors);
     return;
@@ -175,6 +177,22 @@ const server = http.createServer((req, res) => {
         } catch {
           sendJson(res, 502, { error: 'Registry unavailable' }, cors);
         }
+        return;
+      }
+
+      // [Ember, 6 Dec 2026] Past buyers' reviews, labelled. The log holds a count and a time.
+      if (req.url === '/buyers') {
+        const asked = BuyersRequestSchema.safeParse(json);
+        if (!asked.success) {
+          sendJson(res, 400, { error: 'Invalid request body' }, cors);
+          return;
+        }
+        const started = Date.now();
+        const read = await readBuyers(asked.data.reviews, BACKEND);
+        console.log(
+          `[Tripwire proxy] buyers, ${String(asked.data.reviews.length)} reviews, ${String(Date.now() - started)} ms`,
+        );
+        sendJson(res, 200, read, cors);
         return;
       }
 

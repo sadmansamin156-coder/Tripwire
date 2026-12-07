@@ -162,6 +162,54 @@ export async function callVerdict(
   }
 }
 
+// [Ember, 6 Dec 2026] Past buyers' reviews, labelled by Granite (proxy/src/buyers.ts).
+const BuyersSchema = z.object({
+  delivery: z
+    .array(
+      z.object({
+        i: z.number().int().min(1).max(40),
+        outcome: z.enum(['on_time', 'late', 'not_arrived', 'damaged']),
+        days: z.number().int().min(0).max(365).nullable(),
+      }),
+    )
+    .max(40),
+  points: z
+    .array(
+      z.object({
+        kind: z.enum(['praise', 'complaint']),
+        line: z.string().max(100),
+        reviews: z.array(z.number().int().min(1).max(40)).min(1).max(40),
+      }),
+    )
+    .max(4),
+});
+export type BuyersReply = z.infer<typeof BuyersSchema>;
+export type DeliveryOutcome = BuyersReply['delivery'][number]['outcome'];
+
+/** Granite's labels for the reviews, or null when the proxy could not give any. Local
+ *  Granite reads up to 40 reviews here, so this call is given two minutes. */
+export async function callBuyers(
+  reviews: string[],
+  fetchImpl: typeof fetch = fetch,
+): Promise<BuyersReply | null> {
+  try {
+    const response = await fetchImpl(
+      verdictUrl(await proxyUrl()).replace(/\/verdict$/, '/buyers'),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reviews }),
+        signal: AbortSignal.timeout(120_000),
+      },
+    );
+    if (!response.ok) return null;
+    const parsed = BuyersSchema.safeParse(await response.json());
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** [Ember, 1 Dec 2026] The domain-age address sits beside the classify one too. */
 export function domainUrl(classifyUrl: string): string {
   const swapped = classifyUrl.replace(/\/classify\/?$/, '/domain');

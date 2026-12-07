@@ -2017,3 +2017,81 @@ test.describe('settings in the panel', () => {
     await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
   });
 });
+
+// [Ember, 6 Dec 2026] What past buyers say: deliveries sorted, counted and quoted.
+test.describe('buyers and delivery', () => {
+  test('reviews page: four bars with their counts, the stated times, and a quote each', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/reviews.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    const row = p.briefRow('delivery');
+    await expect(row).toHaveAttribute('data-state', 'clear');
+    await expect(row.locator('.b-line')).toHaveText('2 of 6 buyers say it came on time');
+    await openMore(page, 'delivery');
+    const sec = p.root.locator('details[data-sec="delivery"]');
+    await expect(sec.locator('.sec-count')).toHaveText('6');
+    await expect(sec.locator('.dlv-h')).toHaveText('How past deliveries went');
+    await expect(sec.locator('.dlv-chart .ch-label')).toHaveText([
+      'On time',
+      'Late',
+      'Never arrived',
+      'Arrived damaged',
+    ]);
+    await expect(sec.locator('.dlv-chart .ch-value')).toHaveText(['2', '2', '1', '1']);
+    await expect(sec.locator('.dlv-chart .ch-note')).toHaveText('Stated times: 5 to 21 days');
+    await expect(sec.locator('.dlv-foot')).toHaveText(
+      'Sorted from 6 of 8 reviews on this page that mention delivery, by IBM Granite.',
+    );
+    const rows = sec.locator('.row.buyer');
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(2).locator('.expl')).toContainText('My second order never arrived.');
+    // The review check's own rows are still six, and none of these is counted a finding.
+    await expect(p.reviews).toHaveCount(6);
+    await expect(p.rows).toHaveCount(0);
+    await expect(p.numeral).toHaveText('100');
+  });
+
+  test('a press on "Never arrived" goes to that review; "Late" visits each in turn', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/reviews.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await openMore(page, 'delivery');
+    const rows = panel(page).root.locator('details[data-sec="delivery"] .row.buyer');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await rows.nth(2).click();
+    await expect(page.locator('.review-body', { hasText: 'never arrived' })).toBeInViewport();
+    await expect(rows.nth(2).locator('.conf')).toHaveText('Shown');
+    const late = rows.nth(1);
+    await expect(late.locator('.conf')).toHaveText('View 2');
+    await late.click();
+    await expect(late.locator('.conf')).toHaveText('1 of 2');
+    await late.click();
+    await expect(late.locator('.conf')).toHaveText('2 of 2');
+    expect(await hitBox(page, 'tripwire-root', '.row.buyer')).toBeGreaterThanOrEqual(42);
+  });
+
+  test('a page with no reviews has no Delivery row and no block', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/clean.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(panel(page).briefRow('delivery')).toHaveCount(0);
+    await openMore(page);
+    await expect(panel(page).root.locator('details[data-sec="delivery"]')).toBeHidden();
+  });
+
+  test('the review check switched off: no reviews are read', async ({ page, worker }) => {
+    await worker.evaluate(() => chrome.storage.local.set({ checksOff: ['reviews'] }));
+    await page.goto(`${SHOP}/reviews.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(panel(page).briefRow('delivery')).toHaveCount(0);
+    await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
+  });
+});

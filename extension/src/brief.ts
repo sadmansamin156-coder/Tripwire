@@ -38,6 +38,15 @@ export interface BriefInput {
   pending: number;
   /** [Ember, 6 Dec 2026] Checks the buyer switched off: a row that always answers says so. */
   off: string[];
+  /** [Ember, 6 Dec 2026] What past buyers' reviews on the page say, as Granite sorted
+   *  them: reviews read, delivery outcomes with their counts, the commonest complaint. */
+  buyers?:
+    | {
+        total: number;
+        delivery: { outcome: string; count: number }[];
+        topComplaint?: { line: string; count: number } | undefined;
+      }
+    | undefined;
 }
 
 export const PRICE_PATTERNS: PatternId[] = ['hidden_costs', 'price_bait', 'forced_continuity'];
@@ -144,14 +153,50 @@ function reviewsRow(input: BriefInput): BriefRow | null {
   return row('clear', 'Reviews found; nothing odd measured');
 }
 
-/** The rows, always in the same order: Site, Trackers, Pressure, Price, Reviews. */
+/** A clear Reviews row names the commonest complaint; a quarter of the reviews saying
+ *  it makes the row a note. */
+function withComplaint(r: BriefRow | null, input: BriefInput): BriefRow | null {
+  const top = input.buyers?.topComplaint;
+  if (r?.state !== 'clear' || !top || !input.buyers) return r;
+  return {
+    ...r,
+    state: top.count * 4 >= input.buyers.total ? 'note' : 'clear',
+    line: `${r.line}. Most common complaint: ${top.line}`,
+  };
+}
+
+/** How past buyers' deliveries went, from their reviews on this page. */
+function deliveryRow(input: BriefInput): BriefRow | null {
+  const sorted = input.buyers?.delivery ?? [];
+  const n = sorted.reduce((sum, d) => sum + d.count, 0);
+  if (n === 0) return null;
+  const of = (outcome: string): number => sorted.find((d) => d.outcome === outcome)?.count ?? 0;
+  const row = (state: BriefState, line: string): BriefRow => ({
+    key: 'delivery',
+    label: 'Delivery',
+    state,
+    line,
+  });
+  const said = (k: number, what: string): string =>
+    `${String(k)} of ${String(n)} buyers say it ${what}`;
+  const lost = of('not_arrived');
+  if (lost >= 2 || lost * 5 >= n) return row('warning', said(lost, 'never arrived'));
+  if (of('late') > of('on_time')) return row('note', said(of('late'), 'came late'));
+  if (of('on_time') > 0) return row('clear', said(of('on_time'), 'came on time'));
+  // Nobody says it came on time: the row says what they do say.
+  if (of('late') > 0) return row('note', said(of('late'), 'came late'));
+  return row('note', said(of('damaged'), 'arrived damaged'));
+}
+
+/** The rows, always in the same order: Site, Trackers, Pressure, Price, Reviews, Delivery. */
 export function buildBrief(input: BriefInput): BriefRow[] {
   return [
     siteRow(input),
     trackersRow(input),
     pressureRow(input),
     priceRow(input),
-    reviewsRow(input),
+    withComplaint(reviewsRow(input), input),
+    deliveryRow(input),
   ].filter((r): r is BriefRow => r !== null);
 }
 

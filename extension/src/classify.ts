@@ -9,7 +9,7 @@ import type { ModelResult } from './merge.js';
 const EMAIL_RE = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
 const LONG_DIGIT_RE = /\d{12,}/g;
 
-function redact(text: string): string {
+export function redact(text: string): string {
   return text.replace(EMAIL_RE, '[email]').replace(LONG_DIGIT_RE, '[number]');
 }
 

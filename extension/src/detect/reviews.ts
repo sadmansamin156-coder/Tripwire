@@ -28,6 +28,8 @@ export interface ReviewCheck {
   /** [Ember, 1 Dec 2026] The star breakdown, for the chart: counts for 1 to 5 stars
    *  (percentages when `pct`), the average it gives, and the average the page states. */
   stars?: { counts: number[]; pct: boolean; average: number; stated: number | null } | undefined;
+  /** [Ember, 6 Dec 2026] How many review bodies the page shows. */
+  count: number;
 }
 
 const PLATFORMS: { name: string; selector: string; hosts: RegExp }[] = [
@@ -141,6 +143,28 @@ function platform(doc: Document, urls: string[]): string | null {
   return null;
 }
 
+/** The reviews as the shopper sees them: shown, not a carousel's copy, outermost only. */
+function reviewBodies(doc: Document, shown: (el: Element) => boolean): Element[] {
+  return Array.from(doc.querySelectorAll(REVIEW_BODY)).filter(
+    (el) => !el.closest(CLONED) && !el.parentElement?.closest(REVIEW_BODY) && shown(el),
+  );
+}
+
+/** [Ember, 6 Dec 2026] The reviews' own words, for Granite to label: at most 40, each
+ *  cut to 300 characters, with the element each came from. Hidden text is never sent. */
+export function reviewTexts(
+  doc: Document,
+  shown: (el: Element) => boolean,
+): { text: string; el: Element }[] {
+  return (
+    reviewBodies(doc, shown)
+      // The words as written: Granite reads sentences, not the comparison form.
+      .map((el) => ({ text: textOf(el).replace(/\s+/g, ' ').trim().slice(0, 300), el }))
+      .filter((r) => r.text !== '')
+      .slice(0, 40)
+  );
+}
+
 /** Runs every review check. `urls` are the addresses the page loaded (for the host). */
 export function checkReviews(
   doc: Document,
@@ -191,9 +215,7 @@ export function checkReviews(
   }
 
   // The reviews themselves, as the shopper sees them.
-  const bodies = Array.from(doc.querySelectorAll(REVIEW_BODY)).filter(
-    (el) => !el.closest(CLONED) && !el.parentElement?.closest(REVIEW_BODY) && shown(el),
-  );
+  const bodies = reviewBodies(doc, shown);
   const items = bodies.map((body) => {
     const item = body.closest(REVIEW_ITEM) ?? body.parentElement ?? body;
     const author = item.querySelector(AUTHOR);
@@ -284,5 +306,5 @@ export function checkReviews(
   }
 
   const source = notes.length > 0 || items.length > 0 || bars ? platform(doc, urls) : null;
-  return { notes, source, stars };
+  return { notes, source, stars, count: bodies.length };
 }

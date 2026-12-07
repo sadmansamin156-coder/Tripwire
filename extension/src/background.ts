@@ -2,7 +2,7 @@
 // This is the ONLY part that talks to the proxy.
 
 import type { ExtensionMessage } from './types.js';
-import { callDomainAge, callProxy, callReport, callVerdict } from './proxyClient.js';
+import { callBuyers, callDomainAge, callProxy, callReport, callVerdict } from './proxyClient.js';
 
 // [Ember] The timer and drip-pricing proofs keep their readings in storage.session,
 // which content scripts may only use once the worker opens it to them.
@@ -91,6 +91,10 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
   // [Ember, 6 Dec 2026] The verdict sentence, from the brief's rows.
   if (message.type === 'VERDICT') {
     void callVerdict(message.facts.slice(0, 6).map((f) => f.slice(0, 200))).then(sendResponse);
+    return true;
+  }
+  if (message.type === 'BUYERS') {
+    void callBuyers(message.reviews.slice(0, 40).map((r) => r.slice(0, 300))).then(sendResponse);
     return true;
   }
   if (message.type === 'OPEN_OPTIONS') {

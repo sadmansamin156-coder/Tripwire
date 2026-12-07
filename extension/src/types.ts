@@ -82,6 +82,8 @@ export type ExtensionMessage =
   | { type: 'CAPTURE' }
   /** [Ember, 6 Dec 2026] The verdict sentence: the brief's rows as facts, nothing else. */
   | { type: 'VERDICT'; facts: string[] }
+  // [Ember, 6 Dec 2026] Reviews from the page, for Granite to label.
+  | { type: 'BUYERS'; reviews: string[] }
   /** [Ember, 1 Dec 2026] The domain-age lookup: the bare domain, nothing else. */
   | { type: 'DOMAIN_AGE'; domain: string }
   // [Ember, 6 Dec 2026] The panel's "All settings" row.

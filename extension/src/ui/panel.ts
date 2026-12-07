@@ -23,6 +23,7 @@ import { formatDay } from '../proof/history.js';
 import { REPORT_CSS, type StarData } from '../report.js';
 import { calmSummary, type BriefRow } from '../brief.js';
 import { renderSettings } from './settingsView.js';
+import type { BuyersView } from '../buyers.js';
 
 const HOST_TAG = 'tripwire-root';
 const STAGGER_MS = 140;
@@ -110,6 +111,8 @@ export interface PanelView {
   /** [Ember, 1 Dec 2026] The review check: measured facts, never a verdict. */
   reviews?: ReviewView[];
   reviewSource?: string | null;
+  /** [Ember, 6 Dec 2026] What past buyers' reviews say, as Granite sorted them. */
+  buyers?: BuyersView | null;
   /** Something worth reporting was found, and the scan is final. */
   canReport?: boolean;
   /** [Ember, 1 Dec 2026] Analytics: findings a proof measured, the points each
@@ -363,7 +366,7 @@ ${REPORT_CSS}
 .note:empty { display: none; }
 /* Three findings show; "Show all" opens the same list in place. */
 .row.over { display: none; }
-.all { display: block; margin: 10px auto 0; font-size: 12px; }
+.all { display: block; margin: 10px auto 4px; font-size: 12px; } /* 4px below: its 44 pt target clears the scroll edge now that it ends the view */
 
 /* [Ember, 6 Dec 2026] The instrument (Sir: "the whole panel", direction "Instrument").
    One trace runs across the face, a channel for each answer: flat where the answer is
@@ -479,10 +482,11 @@ ${REPORT_CSS}
 .trackers .icon { margin-top: 2px; align-self: flex-start; }
 .trk-foot, .foot { margin: 6px 14px 0; font-size: var(--tw-size-meta); color: var(--tw-label-2); }
 /* [Ember, 1 Dec 2026] Review check: rows that take the shopper to the reviews. */
-.reviews .row { gap: 8px; }
-.reviews .row + .row::before { left: 38px; }
-.reviews .icon { margin-top: 2px; align-self: flex-start; }
-.reviews .conf { color: var(--tw-accent); }
+:is(.reviews, .dlv, .say) .row { gap: 8px; }
+:is(.reviews, .dlv, .say) .row + .row::before { left: 38px; }
+:is(.reviews, .dlv, .say) .icon { margin-top: 2px; align-self: flex-start; }
+:is(.reviews, .dlv, .say) .conf { color: var(--tw-accent); }
+.rev-foot + .say-h { margin-top: 16px; }
 /* "After you pressed Reject": facts, like the tracker list. */
 .reject .row { gap: 8px; cursor: default; }
 .reject .row + .row::before { left: 38px; }
@@ -540,6 +544,12 @@ ${REPORT_CSS}
 .sec-body > .sect:first-child { margin-top: 2px; }
 .sec-body > :is(.group, .card):first-child { margin-top: 0; }
 .more-empty { margin: 28px 8px; text-align: center; color: var(--tw-label-2); }
+/* [Ember, 6 Dec 2026] Past deliveries: each bar is a reading, so it takes its colour. */
+.dlv-chart [data-outcome='on_time'] .ch-bar { background: var(--tw-green); }
+.dlv-chart [data-outcome='late'] .ch-bar { background: var(--tw-amber); }
+.dlv-chart :is([data-outcome='not_arrived'], [data-outcome='damaged']) .ch-bar { background: var(--tw-red); }
+.dlv-chart + .dlv { margin-top: 8px; }
+.row.buyer .expl { font-style: normal; }
 /* [Ember, 6 Dec 2026] Settings under More. The switch is the settings page's, in the
    instrument's terms: bone when on, since colour is kept for readings. */
 .more-body .sect { margin-left: 0; }
@@ -987,8 +997,19 @@ const PANEL_HTML = `
         <div class="card rev-chart" hidden></div>
         <div class="group reviews" role="group" aria-labelledby="tw-sec-reviews" hidden></div>
         <p class="foot rev-foot" hidden></p>
+        <h3 class="sect say-h" id="tw-say-h" hidden>What buyers say</h3>
+        <div class="group say" role="list" aria-labelledby="tw-say-h" hidden></div>
       `,
-      )}${sec('delivery', 'Delivery', '')}${sec(
+      )}${sec(
+        'delivery',
+        'Delivery',
+        `
+        <h3 class="sect dlv-h" id="tw-dlv-h" hidden>How past deliveries went</h3>
+        <div class="card dlv-chart" hidden></div>
+        <div class="group dlv" role="list" aria-labelledby="tw-dlv-h" hidden></div>
+        <p class="foot dlv-foot" hidden></p>
+      `,
+      )}${sec(
         'trackers',
         'Trackers',
         `
@@ -1783,6 +1804,7 @@ export function renderScanning(): void {
   renderTrackers([], false);
   renderReject(null);
   renderReviews([], null);
+  renderBuyers(null);
   renderTimers([]);
   renderJourney(null);
   renderSite(null);
@@ -2461,8 +2483,86 @@ function renderReviews(notes: ReviewView[], source: string | null): void {
 
 /** Shows which of a note's places the page is now showing, e.g. "2 of 3". */
 export function setReviewStep(id: string, step: number, count: number): void {
-  const row = refs?.reviews.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .conf`);
+  const row = refs?.moreView.querySelector<HTMLElement>(
+    `:is(.reviews, .dlv, .say) [data-id="${CSS.escape(id)}"] .conf`,
+  );
   if (row) row.textContent = count > 1 ? `${String(step)} of ${String(count)}` : 'Shown';
+}
+
+let buyersKey = '';
+
+/** [Ember, 6 Dec 2026] What past buyers say. Under Delivery: a bar for each outcome
+ *  the reviews report, the times they state, and one of their own sentences for each.
+ *  Under Reviews: what they praise and complain of. A press visits the reviews. */
+function renderBuyers(view: BuyersView | null): void {
+  if (!refs) return;
+  const key = JSON.stringify(view);
+  if (key === buyersKey) return;
+  buyersKey = key;
+  const more = refs.moreView;
+  const [head, chart, list, foot, sayHead, say] = [
+    '.dlv-h',
+    '.dlv-chart',
+    '.dlv',
+    '.dlv-foot',
+    '.say-h',
+    '.say',
+  ].map((sel) => q(more, sel));
+  if (!head || !chart || !list || !foot || !sayHead || !say) return;
+  const sorted = view?.delivery ?? [];
+  const points = view?.points ?? [];
+  for (const el of [head, chart, list, foot]) el.hidden = sorted.length === 0;
+  for (const el of [sayHead, say]) el.hidden = points.length === 0;
+  list.replaceChildren();
+  say.replaceChildren();
+  if (!view) return;
+
+  const row = (id: string, title: string, conf: string, quote: string, what: string): void => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'row buyer';
+    btn.dataset.id = id;
+    btn.setAttribute('role', 'listitem');
+    btn.innerHTML =
+      `<span class="icon" aria-hidden="true">${icons.review}</span>` +
+      '<span class="main"><span class="head"><span class="title"></span><span class="conf"></span></span><span class="expl"></span></span>';
+    q(btn, '.title').textContent = title;
+    q(btn, '.conf').textContent = conf;
+    q(btn, '.expl').textContent = quote ? `“${quote}”` : '';
+    btn.setAttribute(
+      'aria-label',
+      `${what}: ${title}. A buyer wrote: ${quote} Shows it on the page.`,
+    );
+    btn.addEventListener('click', () => callbacks?.activate(id));
+    (id.startsWith('buy:') ? list : say).appendChild(btn);
+  };
+
+  if (sorted.length > 0) {
+    chart.innerHTML =
+      barChart(
+        sorted.map((d) => ({
+          label: d.label,
+          value: d.count,
+          shown: String(d.count),
+          title: `${d.label}: ${plural(d.count, 'review', 'reviews')}`,
+        })),
+        'How past deliveries went',
+      ) + (view.times ? `<p class="ch-note">${view.times}</p>` : '');
+    chart.querySelectorAll<HTMLElement>('.ch-row').forEach((li, i) => {
+      li.dataset.outcome = sorted[i]?.id.slice(4) ?? '';
+    });
+    for (const d of sorted)
+      row(d.id, d.label, d.count > 1 ? `View ${String(d.count)}` : 'View', d.quote, 'Delivery');
+    foot.textContent = `Sorted from ${String(view.mention)} of ${String(view.total)} reviews on this page that mention delivery, by IBM Granite.`;
+  }
+  for (const p of points)
+    row(
+      p.id,
+      p.line,
+      `${String(p.count)} of ${String(view.total)}`,
+      p.quote,
+      p.kind === 'praise' ? 'Buyers praise' : 'Buyers complain',
+    );
 }
 
 // ── Views (Ember, 6 Dec 2026) ───────────────────────────────────────────────
@@ -2523,6 +2623,7 @@ function syncSections(view: PanelView | null, brief: BriefRow[]): void {
     site: view?.safety?.length ?? 0,
     price: view?.deals?.length ?? 0,
     reviews: view?.reviews?.length ?? 0,
+    delivery: view?.buyers?.mention ?? 0,
     trackers: view?.trackers?.length ?? 0,
   };
   let any = false;
@@ -2639,6 +2740,7 @@ export function renderBlocked(): void {
   renderTrackers([], false);
   renderReject(null);
   renderReviews([], null);
+  renderBuyers(null);
   renderTimers([]);
   renderJourney(null);
   renderSite(null);
@@ -2913,6 +3015,7 @@ export function renderResults(view: PanelView): void {
   renderTrackers(view.trackers ?? [], view.beforeConsent === true);
   renderReject(view.reject ?? null);
   renderReviews(view.reviews ?? [], view.reviewSource ?? null);
+  renderBuyers(view.buyers ?? null);
   renderTimers(view.waiting ? [] : (view.timers ?? []));
   renderJourney(view.waiting ? null : (view.journey ?? null));
   renderSite(view.waiting ? null : (view.site ?? null));
@@ -3031,6 +3134,7 @@ export function renderError(): void {
   renderTrackers([], false);
   renderReject(null);
   renderReviews([], null);
+  renderBuyers(null);
   renderTimers([]);
   renderJourney(null);
   renderSite(null);

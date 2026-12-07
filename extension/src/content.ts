@@ -16,7 +16,9 @@ import { detectSneaking } from './detect/sneaking.js';
 import { detectPriceBait, findDeals, type Deal } from './detect/pricing.js';
 import { addressesOnPage, findTrackers, pendingBanners, type Tracker } from './detect/trackers.js';
 import { watchConsent, type RejectView } from './detect/consentWatch.js';
-import { checkReviews, type ReviewCheck } from './detect/reviews.js';
+import { checkReviews, reviewTexts, type ReviewCheck } from './detect/reviews.js';
+import { buildBuyers, buyersBrief, buyersEls, buyersView, type Buyers } from './buyers.js';
+import type { BuyersReply } from './proxyClient.js';
 import { isBlockedPage } from './detect/blocked.js';
 import { applyHistoryCheck } from './proof/history.js';
 import { timerViews, type TimerView } from './proof/timerView.js';
@@ -56,7 +58,7 @@ import { applyDefaultCheckedProof } from './proof/defaultChecked.js';
 import { applyAsymmetryProof } from './proof/asymmetry.js';
 import { applyDripPricingProof } from './proof/dripPricing.js';
 import { applyScarcityChangeCheck } from './proof/scarcityChange.js';
-import { classify } from './classify.js';
+import { classify, redact } from './classify.js';
 import { prepareCandidates } from './candidates.js';
 import { isShown } from './visibility.js';
 import { merge, scoreParts } from './merge.js';
@@ -127,6 +129,9 @@ interface Scan {
   /** [Ember, 6 Dec 2026] Granite's verdict sentence and the facts it was written from
    *  (null until it answers): shown only while the brief still says the same. */
   verdict: { text: string; facts: string } | null;
+  /** [Ember, 6 Dec 2026] Past buyers' reviews as Granite sorted them (null until it
+   *  answers, or when the page shows fewer than five reviews). */
+  buyers: Buyers | null;
 }
 
 /** Final results per URL for this page's life; Rescan clears the entry. */
@@ -321,7 +326,7 @@ function detect(): Detected {
   const beforeConsent = trackers.some((t) => t.kind !== 'tags') && banners.length > 0;
   // [Ember, 1 Dec 2026] Reviews: measured facts only, never scored.
   const reviews = checksOff.has('reviews')
-    ? { notes: [], source: null }
+    ? { notes: [], source: null, count: 0 }
     : checkReviews(document, isShown, addresses);
   // [Ember, 1 Dec 2026] The site and payment check: the address and the page.
   const where = { host: location.hostname, protocol: location.protocol, href: location.href };
@@ -472,6 +477,7 @@ async function run(force: boolean): Promise<void> {
       since,
       isShop: found.isShop,
       verdict: null,
+      buyers: null,
     };
     // [Ember, 1 Dec 2026] The domain's age, only when the shopper turned it on.
     void addDomainAge(token);
@@ -520,10 +526,13 @@ async function run(force: boolean): Promise<void> {
       since,
       isShop: found.isShop,
       verdict: null,
+      buyers: null,
     };
     resultCache.set(url, current);
     render(true);
-    void addVerdict(token);
+    // The verdict is written from the brief, and the buyers' reviews add to the brief:
+    // they are read first.
+    void addBuyers(token).then(() => addVerdict(token));
     report(current.result);
     armCheckoutGuard();
     settleAuto();
@@ -562,7 +571,12 @@ function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
     deals: scan.deals.length,
     reviews: reviews.notes,
     stars: reviews.stars ?? null,
-    hasReviews: reviews.notes.length > 0 || reviews.stars !== undefined || reviews.source !== null,
+    hasReviews:
+      reviews.notes.length > 0 ||
+      reviews.stars !== undefined ||
+      reviews.source !== null ||
+      reviews.count > 0,
+    buyers: scan.buyers ? buyersBrief(scan.buyers) : undefined,
     pending,
     off: [...checksOff],
   });
@@ -608,6 +622,7 @@ function render(animate: boolean): void {
       count: els.length,
     })),
     reviewSource: current.reviews.source,
+    buyers: current.buyers ? buyersView(current.buyers) : null,
     canReport: hasReportable(reportInput(current, shown)),
     measured: shown.filter((f) => current?.candidates.find((c) => c.id === f.id)?.proof === true)
       .length,
@@ -635,6 +650,31 @@ function render(animate: boolean): void {
 
 function latestScan(): Scan | null {
   return current;
+}
+
+/** [Ember, 6 Dec 2026] Past buyers' reviews, read by Granite once per scan, when the
+ *  review check is on and the page shows five or more. Only reviews the shopper can
+ *  see are sent, with emails and long numbers taken out. */
+async function addBuyers(token: number): Promise<void> {
+  if (checksOff.has('reviews') || !current) return;
+  const texts = reviewTexts(document, isShown);
+  if (texts.length < 5) return;
+  const reply = await chrome.runtime
+    .sendMessage<ExtensionMessage, BuyersReply | null>({
+      type: 'BUYERS',
+      reviews: texts.map((t) => redact(t.text)),
+    })
+    .catch(() => null);
+  const scan = latestScan(); // the scan may have changed while Granite read
+  if (!reply || token !== scanToken || !scan) return;
+  const buyers = buildBuyers(
+    reply,
+    texts.map((t) => t.el),
+  );
+  if (buyers.delivery.length === 0 && buyers.points.length === 0) return;
+  current = { ...scan, buyers };
+  if (resultCache.get(location.href)) resultCache.set(location.href, current);
+  if (isPanelOpen()) render(false);
 }
 
 /** [Ember, 6 Dec 2026] Granite's verdict on the finished brief, asked once per scan
@@ -1021,8 +1061,12 @@ function activate(id: string): void {
     return;
   }
   // [Ember, 1 Dec 2026] A review note visits each place it is about, one per click.
-  const note = current?.reviews.notes.find((n) => n.id === id);
-  if (note) {
+  // [Ember, 6 Dec 2026] So does a row of what past buyers say.
+  const els =
+    current?.reviews.notes.find((n) => n.id === id)?.els ??
+    (current?.buyers ? buyersEls(current.buyers, id) : null);
+  if (els) {
+    const note = { els };
     if (note.els.length === 0) return;
     const step = ((reviewStep.get(id) ?? -1) + 1) % note.els.length;
     reviewStep.set(id, step);

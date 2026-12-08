@@ -121,10 +121,11 @@ test.describe('scan results on the Demo Shop', () => {
     await waitForFinal(page);
 
     await expect(p.rows).toHaveCount(3);
-    // [Ember, 8 Dec 2026] The average of five areas: Pressure 73, the other four 100.
-    await expect(p.numeral).toHaveText('95');
-    await expect(p.band).toHaveText('Mostly clear');
-    await expect(p.live).toHaveText('Scan complete: 3 findings, trust score 95.');
+    // [Ember, 8 Dec 2026] The average of five areas is 95 (Pressure 73, the other four
+    // 100); any trick shown holds it at 79 (Sir's word).
+    await expect(p.numeral).toHaveText('79');
+    await expect(p.band).toHaveText('Some concerns');
+    await expect(p.live).toHaveText('Scan complete: 3 findings, trust score 79.');
     // [Ember, 30 Nov 2026] First visit: the reset is not yet measured, so Medium; the reload test proves it.
     await expect(p.rows.first()).toHaveAttribute(
       'aria-label',
@@ -161,7 +162,7 @@ test.describe('scan results on the Demo Shop', () => {
     ]);
     await expect(p.partsChart.locator('.ch-value')).toHaveText(['100', '100', '73', '100', '100']);
     await expect(p.partsChart.locator('.ch-note')).toHaveText(
-      'The score is the average of these 5 areas.',
+      'The score is the average of these 5 areas. A trick or a warning holds it at 79 or below (−16).',
     );
     await expect(p.root.locator('.ring .marks line')).toHaveCount(5);
   });
@@ -578,7 +579,7 @@ test.describe('interaction', () => {
     const p = panel(page);
     await expect(p.live).toHaveText(/^Scan complete/, { timeout: 30_000 });
     // No count-up: the final number is already there, and no row waits to enter.
-    await expect(p.numeral).toHaveText('95');
+    await expect(p.numeral).toHaveText('79');
     await expect(page.locator('tripwire-root .row.enter')).toHaveCount(0);
   });
 });

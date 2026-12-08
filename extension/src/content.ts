@@ -726,7 +726,7 @@ function rescore(scan: Scan): void {
   const all = scan.result.findings;
   const shown = showLow ? all : all.filter((f) => RANK[f.band] >= FLOOR[sensitivity]);
   scan.areas = areaScores(briefInput(scan, shown), all);
-  const { score, held } = averageScore(scan.areas, all);
+  const { score, held } = averageScore(scan.areas, shown);
   scan.held = held;
   scan.result = { ...scan.result, trustScore: score, trustBand: trustBandFromScore(score) };
 }

@@ -276,13 +276,15 @@ export function areaScores(input: BriefInput, findings: Scored[]): Area[] {
     }));
 }
 
-/** The average, and the hold: with a warning in any area, or a trick Tripwire is highly
- *  sure of, the score may not pass 79. Without it one bad area among five clean ones
- *  averages to 90 and reads "Straightforward". `held` is what the hold took off. */
-export function averageScore(areas: Area[], findings: Scored[]): { score: number; held: number } {
+/** The average, and the hold: with a warning in any area, or any trick shown to the
+ *  visitor, the score may not pass 79. Without it one bad area among five clean ones
+ *  averages to 95 and reads "Mostly clear". `held` is what the hold took off.
+ *  [Ember, 8 Dec 2026] Sir's word: any trick shown holds it, not only one rated High.
+ *  `shown` is the findings the visitor sees: a hidden low one holds nothing. */
+export function averageScore(areas: Area[], shown: Scored[]): { score: number; held: number } {
   if (areas.length === 0) return { score: 100, held: 0 };
   const mean = Math.round(areas.reduce((sum, a) => sum + a.score, 0) / areas.length);
-  const hold = areas.some((a) => a.state === 'warning') || findings.some((f) => f.band === 'high');
+  const hold = areas.some((a) => a.state === 'warning') || shown.length > 0;
   const score = hold ? Math.min(mean, 79) : mean;
   return { score, held: mean - score };
 }

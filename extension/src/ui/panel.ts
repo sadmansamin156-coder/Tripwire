@@ -139,7 +139,7 @@ export interface PanelView {
   /** [Ember, 8 Dec 2026] The findings a proof measured; the rest are a judgement. */
   measuredIds?: string[];
   /** [Ember, 8 Dec 2026] Each area's score out of 100; the Trust Score is their average.
-   *  `held`: what a warning's hold at 79 took off that average. */
+   *  `held`: what the hold at 79 (any trick, any warning) took off that average. */
   areas?: { key: string; label: string; state?: string; score: number }[];
   held?: number;
   stars?: StarData | null;
@@ -3186,7 +3186,9 @@ function renderCharts(view: PanelView | null): void {
       100,
     );
     const held =
-      (view.held ?? 0) > 0 ? ` A warning holds it at 79 or below (−${String(view.held)}).` : '';
+      (view.held ?? 0) > 0
+        ? ` A trick or a warning holds it at 79 or below (−${String(view.held)}).`
+        : '';
     partsHtml += `<p class="ch-note">The score is the average of ${areas.length === 1 ? 'this area' : `these ${String(areas.length)} areas`}.${held}</p>`;
   }
   setChart(r.parts, partsHtml);

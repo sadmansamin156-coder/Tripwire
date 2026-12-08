@@ -727,10 +727,15 @@ describe('score – the average of every area', () => {
     expect(of(got.areas)).toMatchObject({ pressure: 100, price: 89 }); // 14 x 0.79 = 11
   });
 
-  it('a trick Tripwire is highly sure of holds the score at 79, whatever the average', () => {
-    const got = scored({}, [f('t', 'fake_urgency', 0.95)]);
-    expect(of(got.areas).pressure).toBe(86);
-    expect(got).toMatchObject({ score: 79, held: 16 }); // (100 + 100 + 86) / 3 = 95
+  it('any trick shown holds the score at 79, whatever the average', () => {
+    const got = scored({}, [f('t', 'fake_urgency', 0.6)]);
+    expect(of(got.areas).pressure).toBe(91);
+    expect(got).toMatchObject({ score: 79, held: 18 }); // (100 + 100 + 91) / 3 = 97
+  });
+
+  it('a hidden low-confidence finding holds nothing', () => {
+    const areas = [{ key: 'pressure', label: 'Pressure', state: 'clear', score: 100 }] as never;
+    expect(averageScore(areas, [])).toEqual({ score: 100, held: 0 });
   });
 
   it('an area switched off is left out, not counted as 100', () => {

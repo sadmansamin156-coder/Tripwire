@@ -1048,7 +1048,7 @@ test.describe('brief', () => {
     page,
     worker,
   }) => {
-    const todo = page.locator('tripwire-root .todo');
+    const todo = page.locator('tripwire-root .todo:not(.find)');
     await page.goto(`${SHOP}/product.html`);
     await clickToolbar(worker);
     await waitForFinal(page);
@@ -1073,6 +1073,102 @@ test.describe('brief', () => {
       todo.locator('li').filter({ hasText: 'Check the total before you pay' }),
     ).toHaveText('Check the total before you pay: advertised $49.00, now $68.36 at checkout');
     await expect(todo.locator('li').filter({ hasText: 'This sale is final' })).toHaveCount(1);
+  });
+
+  // [Ember, 8 Dec 2026] Sir's order: "user should only tap it and see". A point is a
+  // button; the press goes to the place on the page, or to the section that explains it.
+  const lit = (page: Page, selector: string): Promise<boolean> =>
+    page.evaluate(
+      (sel) => (document.querySelector(sel)?.getAnimations().length ?? 0) > 0,
+      selector,
+    );
+
+  test('a press on a point goes there: the low ratings, the place on the page, or its section', async ({
+    page,
+    worker,
+  }) => {
+    const todo = page.locator('tripwire-root .todo:not(.find)');
+    await page.goto(`${SHOP}/reviews.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const low = todo.locator('.todo-btn', { hasText: 'Read the low reviews first' });
+    await expect(low).toHaveText(
+      'Read the low reviews first: says 4.8 stars; its own breakdown averages 3.2',
+    );
+    expect(await hitBox(page, 'tripwire-root', '.todo-btn')).toBeGreaterThanOrEqual(42);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    // One press: the one-star row; the next: the two-star row.
+    await low.click();
+    const row = (label: string) =>
+      page.locator('li', { has: page.locator(`span:text-is("${label}")`) });
+    await expect(row('1 star')).toBeInViewport();
+    await expect
+      .poll(() => row('1 star').evaluate((el) => el.getAnimations().length > 0))
+      .toBe(true);
+    await low.click();
+    await expect
+      .poll(() => row('2 stars').evaluate((el) => el.getAnimations().length > 0))
+      .toBe(true);
+    // A point with no place on the page opens the section that explains it.
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await page.locator('tripwire-root .scroll').evaluate((el) => (el.scrollTop = 150));
+    await page.screenshot({ path: 'test-results/points.png' });
+    await todo.locator('.todo-btn', { hasText: 'Hold your card details' }).click();
+    const root = page.locator('tripwire-root');
+    await expect(root.locator('.panel')).toHaveAttribute('data-view', 'more');
+    await expect(root.locator('details[data-sec="site"]')).toHaveAttribute('open', '');
+    // A point about an extra goes to the extra itself.
+    await root.locator('.more-back').click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await todo.locator('.todo-btn', { hasText: 'it adds $2.98' }).click();
+    await expect(page.locator('.protect-corner')).toBeInViewport();
+  });
+
+  // [Ember, 8 Dec 2026] Sir's order: the cheapest, the dearest, the best and the lowest
+  // rated and the shop's own sort control, on a page the shop ordered to suit itself.
+  test('a listing: cheapest, dearest, best and lowest rated and the sort control, each one press away', async ({
+    page,
+    worker,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 620 });
+    await page.goto(`${SHOP}/jackets.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const find = page.locator('tripwire-root .todo.find');
+    await expect(find.locator('h3')).toHaveText('Find it on this page');
+    await expect(find.locator('.todo-btn')).toHaveText([
+      'Cheapest of the 8 shown: $39.00, Trailhead Packable Vest',
+      'Most expensive: $329.00, Summit Down Parka',
+      'Best rated: 4.9 stars, Ridgeline Softshell',
+      'Lowest rated: 2.3 stars, Harbour Rain Shell',
+      'The shop sorts by "Featured": change the order here',
+    ]);
+    await page.screenshot({ path: 'test-results/find.png' });
+    const tile = (name: string) => page.locator('.product-tile', { hasText: name });
+    for (const [i, name] of [
+      [0, 'Trailhead Packable Vest'],
+      [1, 'Summit Down Parka'],
+      [2, 'Ridgeline Softshell'],
+      [3, 'Harbour Rain Shell'],
+    ] as const) {
+      await find.locator('.todo-btn').nth(i).click();
+      await expect(tile(name)).toBeInViewport();
+      await expect
+        .poll(() => tile(name).evaluate((el) => el.getAnimations().length > 0), { message: name })
+        .toBe(true);
+    }
+    await find.locator('.todo-btn').nth(4).click();
+    await expect(page.locator('#sort')).toBeInViewport();
+    await expect.poll(() => lit(page, '#sort')).toBe(true);
+    // Not a finding, not a score: the listing is clean.
+    await expect(panel(page).live).toHaveText('Scan complete: 0 findings, trust score 100.');
+    // No shelf on a product page.
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(find).toBeHidden();
   });
 
   // [Ember, 8 Dec 2026] Sir's order: the caution signs a buyer does not look for.

@@ -20,6 +20,7 @@ import { checkReviews, reviewTexts, type ReviewCheck } from './detect/reviews.js
 import { buildBuyers, buyersBrief, buyersEls, buyersView, type Buyers } from './buyers.js';
 import {
   deliveryGap,
+  policyLinks,
   readDelivery,
   type DeliveryFacts,
   type DeliveryPart,
@@ -69,6 +70,7 @@ import { prepareCandidates } from './candidates.js';
 import { isShown } from './visibility.js';
 import { checksOffFrom } from './settings.js';
 import { stayMs, watchPresence, type Presence } from './presence.js';
+import { readShelf, shelfPicks, type Shelf } from './detect/shelf.js';
 import { merge, scoreParts } from './merge.js';
 import {
   liftHighlight,
@@ -102,6 +104,7 @@ import {
 import {
   beforeYouBuy,
   buildBrief,
+  type Point,
   localVerdict,
   verdictFacts,
   type BriefInput,
@@ -120,6 +123,9 @@ declare global {
 
 interface Scan {
   candidates: Candidate[];
+  /** [Ember, 8 Dec 2026] The shop's policy links, and the products a listing shows. */
+  policy: Partial<Record<DeliveryPart, Element>>;
+  shelf: Shelf | null;
   /** [Ember, 30 Nov 2026] Offers on the page and what each really costs. */
   deals: Deal[];
   /** [Ember, 1 Dec 2026] Trackers the page has loaded, and whether any loaded while
@@ -341,6 +347,8 @@ interface Detected {
   since: number | null;
   isShop: boolean;
   delivery: DeliveryFacts | null;
+  policy: Partial<Record<DeliveryPart, Element>>;
+  shelf: Shelf | null;
 }
 
 function detect(): Detected {
@@ -399,6 +407,13 @@ function detect(): Detected {
     isShop: safe.isShop,
     // [Ember, 6 Dec 2026] What a shop's page states on delivery and returns.
     delivery: safe.isShop && !checksOff.has('delivery') ? readDelivery(document, isShown) : null,
+    // [Ember, 8 Dec 2026] So the buyer need not hunt: the shop's policy links, and on a
+    // page of several products the cheapest, dearest, best and lowest rated, and the
+    // shop's own sort control. Not on the cart or the checkout, whose lines are no shelf.
+    policy: safe.isShop ? policyLinks(document, isShown) : {},
+    shelf: /^(cart|checkout)$/.test(pageKind(location.href, document.title) ?? '')
+      ? null
+      : readShelf(document, isShown),
   };
 }
 
@@ -529,6 +544,8 @@ async function run(force: boolean): Promise<void> {
       since,
       isShop: found.isShop,
       delivery: found.delivery,
+      policy: found.policy,
+      shelf: found.shelf,
       verdict: null,
       buyers: null,
     };
@@ -579,6 +596,8 @@ async function run(force: boolean): Promise<void> {
       since,
       isShop: found.isShop,
       delivery: found.delivery,
+      policy: found.policy,
+      shelf: found.shelf,
       verdict: null,
       buyers: null,
       buyersState: !checksOff.has('reviews') && reviews.count >= 5 ? 'reading' : undefined,
@@ -621,13 +640,16 @@ function briefInput(scan: Scan, shown: Finding[]): BriefInput {
   return {
     isShop: scan.isShop,
     findings: shown.map((f) => ({
+      id: f.id,
       pattern: f.pattern,
       title: f.title,
       note: f.note,
       proven: proven.has(f.id),
       cost: costly.has(f.id),
     })),
-    safety: scan.safety,
+    safety: scan.safety.map((n) => ({ ...n, placed: n.els.length > 0 })),
+    lowReviews: reviews.low,
+    policy: Object.keys(scan.policy),
     trackers: scan.trackers,
     beforeConsent: scan.beforeConsent,
     afterReject: scan.reject?.trackers.length ?? 0,
@@ -653,7 +675,7 @@ function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
 }
 
 /** [Ember, 8 Dec 2026] What to check before paying, on every page of the site. */
-function beforeBuyOf(scan: Scan, shown: Finding[]): string[] {
+function beforeBuyOf(scan: Scan, shown: Finding[]): Point[] {
   return beforeYouBuy(briefInput(scan, shown));
 }
 
@@ -676,6 +698,7 @@ function render(animate: boolean): void {
   renderResults({
     brief,
     beforeBuy: beforeBuyOf(current, shown),
+    find: current.shelf ? shelfPicks(current.shelf).map(({ id, text }) => ({ text, go: id })) : [],
     verdict: granite ?? localVerdict(brief),
     findings: shown,
     trustScore: current.result.trustScore,
@@ -1155,6 +1178,27 @@ function activate(id: string): void {
   const deal = current?.deals.find((d) => d.id === id);
   if (deal) {
     deal.el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    return;
+  }
+  // [Ember, 8 Dec 2026] "The user should only tap": the low-star reviews one at a time,
+  // the shop's own policy link, and a pick from the products on the page.
+  const place =
+    id === 'rev:low'
+      ? current?.reviews.low?.els
+      : id.startsWith('find:')
+        ? [current?.policy[id.slice(5) as DeliveryPart]]
+        : id.startsWith('shelf:') && current?.shelf
+          ? [shelfPicks(current.shelf).find((p) => p.id === id)?.el]
+          : null;
+  if (place) {
+    const els = place.filter((e): e is Element => !!e);
+    if (els.length === 0) return;
+    const step = ((reviewStep.get(id) ?? -1) + 1) % els.length;
+    reviewStep.set(id, step);
+    const el = els[step];
+    if (!el) return;
+    el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    flash(el);
     return;
   }
   // [Ember, 6 Dec 2026] A row of what the page states goes to where it states it.

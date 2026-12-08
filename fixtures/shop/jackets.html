@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jackets – Northwind Goods</title>
+  <link rel="stylesheet" href="store.css">
+  <!-- [Ember, 8 Dec 2026] A listing as shops order them: "Featured" first. The cheapest
+       jacket is last, the best rated is in the middle and the dearest leads the page.
+       Tripwire names each and goes to it on one press. -->
+  <style>
+    .shelf { list-style: none; margin: 24px 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+    .product-tile { border: 1px solid #e5e5ea; border-radius: 12px; padding: 16px; background: #fff; }
+    .product-tile h3 { margin: 0 0 8px; font-size: 16px; }
+    .product-tile h3 a { color: inherit; text-decoration: none; }
+    .product-tile .save { color: #1f9d55; font-size: 13px; margin-left: 6px; }
+    .product-tile .swatch { height: 150px; border-radius: 8px; margin-bottom: 12px; background: linear-gradient(160deg, #cfe0ff, #b8cdf7); }
+    .product-tile .was { color: #8e8e93; text-decoration: line-through; margin-right: 6px; }
+    .product-tile .stars { color: #f5a623; }
+    .product-tile .count { color: #6e6e73; font-size: 13px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand">Northwind <span>Goods</span></a>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="jackets.html">Clothing</a></li>
+          <li><a href="#">Gear</a></li>
+          <li><a href="deals.html">Sale</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main style="max-width:1100px;margin:0 auto;padding:0 24px">
+    <h1>Jackets</h1>
+    <div class="toolbar">
+      <span>8 products</span>
+      <label>Sort by
+        <select id="sort" aria-label="Sort products">
+          <option selected>Featured</option>
+          <option>Price: low to high</option>
+          <option>Price: high to low</option>
+          <option>Customer rating</option>
+        </select>
+      </label>
+    </div>
+    <ul class="shelf">
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Summit Down Parka</a></h3>
+        <p><span class="was">$399.00</span><span class="now">$329.00</span></p>
+        <p><span class="stars" aria-label="4.1 out of 5 stars">★★★★☆</span> <span class="count">(86)</span></p></li>
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Alpine Trek Jacket</a></h3>
+        <p><span class="was">$79.00</span><span class="now">$49.00</span> <span class="save">Save $30.00</span></p>
+        <p><span class="stars" aria-label="4.8 out of 5 stars">★★★★★</span> <span class="count">(312)</span></p></li>
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Harbour Rain Shell</a></h3>
+        <p><span class="now">$119.00</span></p>
+        <p><span class="stars" aria-label="2.3 out of 5 stars">★★☆☆☆</span> <span class="count">(41)</span></p></li>
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Ridgeline Softshell</a></h3>
+        <p><span class="now">$149.00</span></p>
+        <p><span class="stars" aria-label="4.9 out of 5 stars">★★★★★</span> <span class="count">(1,204)</span></p></li>
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Cinder Fleece Zip</a></h3>
+        <p><span class="now">$64.00</span></p>
+        <p><span class="stars" aria-label="4.4 out of 5 stars">★★★★☆</span> <span class="count">(530)</span></p></li>
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Glacier Insulated Coat</a></h3>
+        <p><span class="now">$259.00</span></p>
+        <p><span class="stars" aria-label="3.6 out of 5 stars">★★★★☆</span> <span class="count">(19)</span></p></li>
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Meadow Windbreaker</a></h3>
+        <p><span class="now">$58.00</span></p>
+        <p><span class="stars" aria-label="4.9 out of 5 stars">★★★★★</span> <span class="count">(12)</span></p></li>
+      <li class="product-tile"><div class="swatch"></div><h3><a href="product.html">Trailhead Packable Vest</a></h3>
+        <p><span class="now">$39.00</span></p>
+        <p><span class="stars" aria-label="4.2 out of 5 stars">★★★★☆</span> <span class="count">(203)</span></p></li>
+    </ul>
+  </main>
+  <footer><div class="footer-inner">
+    <a href="#returns">Returns</a> <a href="#shipping">Shipping</a> <a href="#privacy">Privacy</a> <a href="#terms">Terms</a> <a href="#contact">Contact us</a>
+  </div></footer>
+</body>
+</html>

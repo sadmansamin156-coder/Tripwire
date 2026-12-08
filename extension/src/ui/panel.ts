@@ -21,7 +21,7 @@ import type { JourneyView } from '../proof/priceJourney.js';
 import type { SiteTrend } from '../siteHistory.js';
 import { formatDay } from '../proof/history.js';
 import { REPORT_CSS, type StarData } from '../report.js';
-import { calmSummary, type BriefRow } from '../brief.js';
+import { calmSummary, type BriefRow, type Point } from '../brief.js';
 
 /** [Ember, 6 Dec 2026] The motion tokens as the script needs them; tokens.css holds the
  *  same three lengths and the same curve. Anything timed here is one of these. */
@@ -148,7 +148,10 @@ export interface PanelView {
   /** The verdict sentence: Granite's when it has answered, else the device's own. */
   verdict?: string;
   /** [Ember, 8 Dec 2026] What to check before paying; empty when there is nothing. */
-  beforeBuy?: string[];
+  beforeBuy?: Point[];
+  /** [Ember, 8 Dec 2026] On a page of several products: the cheapest, the dearest, the
+   *  best and lowest rated, and the shop's sort control, each one press away. */
+  find?: Point[];
 }
 
 export interface SafetyView {
@@ -421,10 +424,23 @@ ${REPORT_CSS}
    since each row above already carries its state. */
 .todo { margin: 0 0 var(--tw-s7); }
 .todo .sect { margin: 0 0 var(--tw-s3); }
-.todo-list { list-style: none; margin: 0; padding: var(--tw-s5) var(--tw-s7); border-radius: var(--tw-radius-inner); background: var(--tw-group); }
-.todo-list li { position: relative; padding-left: var(--tw-s7); line-height: 1.4; overflow-wrap: anywhere; }
-.todo-list li + li { margin-top: var(--tw-s4); }
-.todo-list li::before { content: ''; position: absolute; left: 0; top: 0.65em; width: 8px; height: 1.5px; border-radius: var(--tw-radius-capsule); background: var(--tw-accent); }
+.todo-list { list-style: none; margin: 0; padding: 0; border-radius: var(--tw-radius-inner); background: var(--tw-group); }
+.todo-list { padding: var(--tw-s2) 0; }
+.todo-list li + li { border-top: 0.5px solid var(--tw-separator); }
+/* [Ember, 8 Dec 2026] Each point is a button: it goes to the place it speaks of. */
+.todo-btn {
+  position: relative; display: flex; align-items: center; gap: var(--tw-s4); width: 100%; min-height: 44px;
+  padding: var(--tw-s4) var(--tw-s6) var(--tw-s4) calc(var(--tw-s7) + var(--tw-s7));
+  border: 0; background: none; color: inherit; font: inherit; line-height: 1.4; text-align: left; cursor: pointer;
+  overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--tw-dur-fast) var(--tw-ease-out);
+}
+.todo-btn::before { content: ''; position: absolute; left: var(--tw-s7); top: calc(var(--tw-s4) + 0.65em); width: 8px; height: 1.5px; border-radius: var(--tw-radius-capsule); background: var(--tw-accent); }
+.todo-btn > span { flex: 1; min-width: 0; }
+.todo-btn .b-go { margin-top: 0; }
+.todo-btn:hover .b-go, .todo-btn:focus-visible .b-go { opacity: 0.9; }
+.todo-btn:active { opacity: 0.55; transition-duration: 0ms; }
+.todo-btn:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: -2px; border-radius: var(--tw-radius-inner); }
 .brief-row {
   position: relative; display: flex; align-items: flex-start; gap: var(--tw-s5); width: 100%;
   min-height: 44px; padding: var(--tw-s6) var(--tw-s4); border: 0; margin: 0; border-radius: var(--tw-radius-row);
@@ -1008,7 +1024,7 @@ const PANEL_HTML = `
   <p class="verdict-line" aria-live="polite"></p>
   <div class="scroll">
     <div class="brief" role="list" aria-label="Summary"></div>
-    <section class="todo" aria-labelledby="tw-todo-h" hidden><h3 class="sect" id="tw-todo-h">Before you buy</h3><ul class="todo-list"></ul></section>
+    <section class="todo" aria-labelledby="tw-todo-h" hidden><h3 class="sect" id="tw-todo-h">Before you buy</h3><ul class="todo-list"></ul></section><section class="todo find" aria-labelledby="tw-find-h" hidden><h3 class="sect" id="tw-find-h">Find it on this page</h3><ul class="todo-list"></ul></section>
     <div class="group"></div>
     <button class="text-btn all" type="button" hidden></button>
     <div class="calm" hidden></div>
@@ -1149,6 +1165,7 @@ interface Refs {
   score: HTMLElement;
   brief: HTMLElement;
   todo: HTMLElement;
+  find: HTMLElement;
   verdictLine: HTMLElement;
   strip: HTMLElement;
   all: HTMLButtonElement;
@@ -1427,7 +1444,8 @@ export function mountPanel(
     revFoot: q(shadow, '.rev-foot'),
     score: q(shadow, '.score'),
     brief: q(shadow, '.brief'),
-    todo: q(shadow, '.todo'),
+    todo: q(shadow, '.todo:not(.find)'),
+    find: q(shadow, '.todo.find'),
     verdictLine: q(shadow, '.verdict-line'),
     strip: q(shadow, '.strip'),
     all: q(shadow, '.all') as HTMLButtonElement,
@@ -1893,6 +1911,7 @@ export function renderScanning(): void {
   renderCharts(null);
   renderBrief(null, false);
   renderTodo([]);
+  renderTodo([], 'find');
   syncSections(null, []);
   // A new scan applies the settings: "Rescan to apply" has been done.
   refs.moreView.classList.remove('changed');
@@ -2160,13 +2179,27 @@ export function showStay(seconds: number | null): void {
   box.classList.toggle('on', on);
 }
 
-function renderTodo(points: string[]): void {
+const MORE_SEC: Record<string, string> = { pressure: 'proof' };
+
+function renderTodo(points: Point[], which: 'todo' | 'find' = 'todo'): void {
   if (!refs) return;
-  refs.todo.hidden = points.length === 0;
-  q(refs.todo, '.todo-list').replaceChildren(
+  const box = which === 'todo' ? refs.todo : refs.find;
+  box.hidden = points.length === 0;
+  q(box, '.todo-list').replaceChildren(
     ...points.map((p) => {
       const li = document.createElement('li');
-      li.textContent = p;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'todo-btn';
+      const text = document.createElement('span');
+      text.textContent = p.text;
+      btn.append(text);
+      btn.insertAdjacentHTML('beforeend', CHEVRON);
+      btn.addEventListener('click', () => {
+        if (p.go.startsWith('more:')) openMore(MORE_SEC[p.go.slice(5)] ?? p.go.slice(5));
+        else callbacks?.activate(p.go);
+      });
+      li.append(btn);
       return li;
     }),
   );
@@ -2876,6 +2909,7 @@ export function renderBlocked(): void {
   renderCharts(null);
   renderBrief([], false);
   renderTodo([]);
+  renderTodo([], 'find');
   syncSections(null, []);
   setVerdict(null, false);
   setShowAll(false, false);
@@ -3154,6 +3188,7 @@ export function renderResults(view: PanelView): void {
   const brief = view.brief ?? [];
   renderBrief(brief, animate);
   renderTodo(view.waiting ? [] : (view.beforeBuy ?? []));
+  renderTodo(view.find ?? [], 'find');
   syncSections(view, brief);
   // The sentence waits for the final result: it never advises on half a scan.
   setVerdict(view.waiting ? '' : (view.verdict ?? ''), !reducedMotion());
@@ -3288,6 +3323,7 @@ export function renderError(): void {
   renderCharts(null);
   renderBrief([], false);
   renderTodo([]);
+  renderTodo([], 'find');
   syncSections(null, []);
   setVerdict(null, false);
   setShowAll(false, false);

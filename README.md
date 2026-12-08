@@ -10,7 +10,9 @@ Built for the IBM AI Builders Challenge. See **How IBM Bob built Tripwire** belo
 
 Click the Tripwire button on any page. A small panel slides in at once, the page is checked on your device, and each trick it finds is outlined in place with a numbered marker. The panel lists every finding in one line with a confidence level, and gives the site a **Trust Score** out of 100.
 
-**One click, and it stays.** After that click Tripwire follows the tab: the product page, the cart and the checkout are each checked as they open, with no second click, until you press the cross or close the tab. If you go away it ends by itself: after five minutes with no movement of the pointer it asks "Still there?", and closes 30 seconds later unless you press Stay. It tells you are there from movement alone and reads nothing from it; keys are not listened to. On every page a short **Before you buy** list names what to check before you pay: an extra you did not choose and what it adds, a notice the shop printed small, a renewal, a final sale, and what the page does not state (a delivery date, the shipping cost, a returns policy).
+**One click, and it stays.** After that click Tripwire follows the tab: the product page, the cart and the checkout are each checked as they open, with no second click, until you press the cross or close the tab. If you go away it ends by itself: after five minutes with no movement of the pointer it asks "Still there?", and closes 30 seconds later unless you press Stay. It tells you are there from movement alone and reads nothing from it; keys are not listened to. On every page a short **Before you buy** list names what to check before you pay: an extra you did not choose and what it adds, a notice the shop printed small, a renewal, a final sale, and what the page does not state (a delivery date, the shipping cost, a returns policy). Each point is a button: one press goes to the place on the page it speaks of (the extra, the notice, the low-star reviews, the shop's own returns page), so you never hunt for it.
+
+**Find it on this page.** A shop orders a listing to suit itself. On a page that shows several products Tripwire names the cheapest, the most expensive, the best rated and the lowest rated of those shown, and the shop's own sort or filter control, and one press goes to each. It compares only what is on the page in front of you, and says so.
 
 | Finding | What it catches | How Tripwire proves it |
 |---|---|---|
@@ -131,15 +133,16 @@ Tripwire collects nothing: no account, no analytics, no server of ours. The exte
 - **Pages behind a sign-in.** Tripwire never signs in and automatic scans skip sign-in pages.
 - **Reviews a shop loads only on a separate page.** Past buyers' deliveries are sorted from the reviews shown on the page in front of you.
 - **Every way a site can refuse a visit.** Tripwire knows the usual block, bot-check, error and maintenance pages and gives them no score. A refusal in unusual words is read as an ordinary, empty page.
+- **Products the page does not show.** "Cheapest" and "best rated" are of the items on the page in front of you, not of the shop's whole range or its next page; a shop with an unusual layout may show no list at all.
 - **Comparing across shops, and calling a review fake or a site a scam.** Tripwire states what it measured on this page.
 
 ## Tests
 
 ```bash
-npm test            # 488 unit tests (Vitest, jsdom)
+npm test            # 513 unit tests (Vitest, jsdom)
 npm run lint        # ESLint, typescript-eslint strict
 npm run typecheck
-npm run build && npm run e2e   # 130 end-to-end tests: the real extension in Chromium
+npm run build && npm run e2e   # 132 end-to-end tests: the real extension in Chromium
 ```
 
 The end-to-end suite loads the built extension, scans every Demo Shop page (including a marketplace page rebuilt from a real field test, with hidden dialogs and repeated tricks, and an offers page with every price trick above, a tracked page whose Reject button loads trackers anyway, a reviews page, and a block page; every vendor tag is answered locally) against the proxy in mock mode, and checks counts, scores, the badge, the offline fallback, keyboard use, reduced motion, clean teardown (no listeners left behind), contrast over white and black sites, and the settings page. It saves screenshots of both themes to `docs/screens/`.

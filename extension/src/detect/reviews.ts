@@ -30,6 +30,40 @@ export interface ReviewCheck {
   stars?: { counts: number[]; pct: boolean; average: number; stated: number | null } | undefined;
   /** [Ember, 6 Dec 2026] How many review bodies the page shows. */
   count: number;
+  /** [Ember, 8 Dec 2026] Sir's order: the low-star reviews, so one press takes the buyer
+   *  to them. The reviews of one or two stars on the page; or, when the reviews carry
+   *  no rating of their own, the breakdown's one- and two-star rows (`ratings`). */
+  low?: { els: Element[]; count: number; ratings: boolean; pct: boolean } | undefined;
+}
+
+const STAR_WORDS =
+  /\b([0-5](?:[.,]\d)?)\s*(?:out of|of|\/)\s*5\b|\b([0-5](?:[.,]\d)?)[ -]?stars?\b/i;
+
+/** [Ember, 8 Dec 2026] The rating an element states for itself, 0 to 5: a label
+ *  ("4.5 out of 5"), a rating attribute, or a row of stars. Null when it states none. */
+export function ratingOf(el: Element): number | null {
+  const num = (t: string | null | undefined): number | null => {
+    const n = Number((t ?? '').replace(',', '.'));
+    return t != null && t.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 5 ? n : null;
+  };
+  for (const e of [el, ...Array.from(el.querySelectorAll('*'))].slice(0, 80)) {
+    const direct =
+      num(e.getAttribute('data-rating')) ??
+      num(e.getAttribute('data-score')) ??
+      num(e.getAttribute('data-stars')) ??
+      (e.getAttribute('itemprop') === 'ratingValue'
+        ? num(e.getAttribute('content') ?? e.textContent)
+        : null);
+    if (direct !== null) return direct;
+    const m = STAR_WORDS.exec(
+      `${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`,
+    );
+    const said = num(m?.[1] ?? m?.[2]);
+    if (said !== null) return said;
+  }
+  // A row of stars written out: the filled ones are the rating.
+  const stars = /[★☆]{5}/.exec(el.textContent);
+  return stars ? (stars[0].match(/★/g) ?? []).length : null;
 }
 
 const PLATFORMS: { name: string; selector: string; hosts: RegExp }[] = [
@@ -76,7 +110,7 @@ function textOf(el: Element): string {
 function breakdown(
   doc: Document,
   shown: (el: Element) => boolean,
-): { counts: number[]; pct: boolean; el: Element } | null {
+): { counts: number[]; pct: boolean; el: Element; rows: (Element | undefined)[] } | null {
   // Walk text, not every element: reading textContent of every wrapper is slow.
   const labels: Element[] = [];
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
@@ -104,6 +138,7 @@ function breakdown(
     const box = row?.parentElement;
     if (!row || !box || !shown(box)) continue;
     const counts = [0, 0, 0, 0, 0];
+    const rows: (Element | undefined)[] = [];
     let filled = 0;
     let pct = false;
     for (const r of Array.from(box.children)) {
@@ -114,10 +149,11 @@ function breakdown(
       if (!m) continue;
       const star = Number(m[1]);
       counts[star - 1] = Number((m[2] ?? '0').replace(/,/g, ''));
+      rows[star - 1] = r;
       if (m[3]) pct = true;
       filled++;
     }
-    if (filled === 5) return { counts, pct, el: box };
+    if (filled === 5) return { counts, pct, el: box, rows };
   }
   return null;
 }
@@ -306,5 +342,20 @@ export function checkReviews(
   }
 
   const source = notes.length > 0 || items.length > 0 || bars ? platform(doc, urls) : null;
-  return { notes, source, stars, count: bodies.length };
+  // [Ember, 8 Dec 2026] The low-star reviews: those on the page, else where they are counted.
+  const lowEls = bodies
+    .map((b) => b.closest(REVIEW_ITEM) ?? b)
+    .filter((it) => {
+      const r = ratingOf(it);
+      return r !== null && r <= 2;
+    });
+  const lowRows = bars ? [bars.rows[0], bars.rows[1]].filter((r): r is Element => !!r) : [];
+  const lowCount = bars ? (bars.counts[0] ?? 0) + (bars.counts[1] ?? 0) : 0;
+  const low: ReviewCheck['low'] =
+    lowEls.length > 0
+      ? { els: lowEls, count: lowEls.length, ratings: false, pct: false }
+      : lowCount > 0 && lowRows.length > 0
+        ? { els: lowRows, count: lowCount, ratings: true, pct: bars?.pct === true }
+        : undefined;
+  return { notes, source, stars, count: bodies.length, low };
 }

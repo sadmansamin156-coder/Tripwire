@@ -452,8 +452,91 @@ describe('brief – Delivery', () => {
 
 // [Ember, 8 Dec 2026] Sir's order: points to check before paying.
 describe('before you buy', () => {
-  const list = (over: Partial<BriefInput>): string[] =>
+  const points = (over: Partial<BriefInput>) =>
     beforeYouBuy({ ...base, buyingPage: true, ...over });
+  const list = (over: Partial<BriefInput>): string[] => points(over).map((p) => p.text);
+  const stated = {
+    arrives: 'Arrives 12 to 15 Dec',
+    shipping: 'Free shipping',
+    returns: 'Returns within 30 days',
+  };
+
+  // [Ember, 8 Dec 2026] Sir's order: "user should only tap it and see".
+  it('every point goes somewhere: the place on the page, or the section that explains it', () => {
+    const got = points({
+      delivery: { arrives: null, shipping: null, returns: 'No returns' },
+      policy: ['shipping', 'arrives'],
+      findings: [
+        {
+          id: 'f1',
+          pattern: 'sneaking',
+          title: 'Pre-ticked box',
+          note: 'Adds $6.99 to your order',
+          proven: true,
+          cost: true,
+        },
+        { id: 'f2', pattern: 'hidden_costs', title: 'Hidden fee', proven: true },
+      ],
+      safety: [
+        { level: 'warning', kind: 'site', title: 'No returns page', id: 'site-pages' },
+        {
+          level: 'caution',
+          kind: 'site',
+          title: 'The shop\'s notice: "Warning: final sale"',
+          id: 'site-notice-1',
+          placed: true,
+        },
+      ],
+    });
+    expect(got.map((p) => p.go)).toEqual(['more:site', 'f1', 'f2', 'site-notice-1', 'dlv:returns']);
+    for (const p of got) expect(p.go).not.toBe('');
+  });
+
+  it("what the page leaves out goes to the shop's own policy link when it has one", () => {
+    const missing = { arrives: 'Arrives 12 to 15 Dec', shipping: 'Free shipping', returns: null };
+    expect(points({ delivery: missing, policy: ['returns'] })).toEqual([
+      {
+        text: "Not stated on this page: a returns policy. The shop's own page for it is here",
+        go: 'find:returns',
+      },
+    ]);
+    expect(points({ delivery: missing })[0]?.go).toBe('more:delivery');
+  });
+
+  it('low-star reviews are one press away, whether or not the reviews look wrong', () => {
+    expect(
+      points({ delivery: stated, lowReviews: { count: 3, ratings: false, pct: false } }),
+    ).toEqual([{ text: 'See the 3 low-star reviews on this page', go: 'rev:low' }]);
+    expect(
+      list({ delivery: stated, lowReviews: { count: 1, ratings: false, pct: false } }),
+    ).toEqual(['See the low-star review on this page']);
+    expect(
+      list({ delivery: stated, lowReviews: { count: 350, ratings: true, pct: false } }),
+    ).toEqual(['See where the low ratings are: 350 of them are one or two stars']);
+    const wrong = points({
+      delivery: stated,
+      hasReviews: true,
+      reviews: [{ title: 'Says 4.8 stars; its own breakdown averages 3.2' }],
+      lowReviews: { count: 350, ratings: true, pct: false },
+    });
+    expect(wrong).toEqual([
+      {
+        text: 'Read the low reviews first: says 4.8 stars; its own breakdown averages 3.2',
+        go: 'rev:low',
+      },
+    ]);
+  });
+
+  it('a proven false countdown goes to the countdown', () => {
+    expect(
+      points({
+        delivery: stated,
+        findings: [
+          { id: 'c9', pattern: 'fake_urgency', title: 'Countdown pressure', proven: true },
+        ],
+      }).at(-1),
+    ).toEqual({ text: 'The countdown is not real: take the time you need', go: 'c9' });
+  });
 
   it('says nothing when there is nothing to check', () => {
     expect(

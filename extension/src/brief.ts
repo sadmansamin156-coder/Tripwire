@@ -22,6 +22,8 @@ export interface BriefInput {
   /** [Ember, 8 Dec 2026] `cost`: a paid extra added without the buyer asking (a box
    *  ticked for them, a switch already on, a line put in the cart). */
   findings: {
+    /** [Ember, 8 Dec 2026] The finding's id: a point about it goes to its place. */
+    id?: string | undefined;
     pattern: PatternId;
     title: string;
     note?: string | undefined;
@@ -33,7 +35,13 @@ export interface BriefInput {
     kind: 'site' | 'pay' | 'price';
     title: string;
     id?: string;
+    /** [Ember, 8 Dec 2026] The note points at a place on the page. */
+    placed?: boolean | undefined;
   }[];
+  /** [Ember, 8 Dec 2026] Low-star reviews the page shows (or counts), and which of the
+   *  three delivery facts the shop links a policy page for. */
+  lowReviews?: { count: number; ratings: boolean; pct: boolean } | undefined;
+  policy?: string[] | undefined;
   trackers: { kind: TrackerKind; company: string }[];
   beforeConsent: boolean;
   /** Trackers that loaded after Reject; 0 when Reject was not pressed. */
@@ -236,53 +244,105 @@ export function buildBrief(input: BriefInput): BriefRow[] {
 
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '');
 
-export function beforeYouBuy(input: BriefInput): string[] {
+/** [Ember, 8 Dec 2026] Sir's order: "user should only tap it and see". Every point
+ *  carries where it goes: a finding or a note on the page (its id), a delivery fact
+ *  (`dlv:`), the shop's policy link (`find:`), the low-star reviews (`rev:low`), or,
+ *  when there is no place on the page, the section of More that explains it (`more:`). */
+export interface Point {
+  text: string;
+  go: string;
+}
+
+export function beforeYouBuy(input: BriefInput): Point[] {
   const rows = buildBrief(input);
   const row = (key: BriefKey): BriefRow | undefined => rows.find((r) => r.key === key);
-  const points: string[] = [];
+  const points: Point[] = [];
+  const add = (text: string, go: string | undefined, fallback: string): void => {
+    points.push({ text, go: go ?? fallback });
+  };
 
   const site = input.safety.find((n) => n.kind !== 'price' && n.level === 'warning');
-  if (site) points.push(`Hold your card details for now: ${lower(site.title)}`);
+  if (site)
+    add(
+      `Hold your card details for now: ${lower(site.title)}`,
+      site.placed ? site.id : undefined,
+      'more:site',
+    );
 
   for (const f of input.findings.filter((x) => x.cost)) {
     const adds = /Adds (\S+) to your order/.exec(f.note ?? '')?.[1];
-    points.push(
+    add(
       adds
         ? `Take off the extra you did not choose: it adds ${adds}`
         : 'Take off any extra you did not choose',
+      f.id,
+      'more:price',
     );
   }
   const fee = input.findings.find((f) => f.pattern === 'hidden_costs');
-  if (fee) points.push(`Check the total before you pay: ${lower(fee.note ?? fee.title)}`);
-  if (input.findings.some((f) => f.pattern === 'forced_continuity'))
-    points.push('This renews by itself: note the price, the date and how to cancel');
+  if (fee)
+    add(`Check the total before you pay: ${lower(fee.note ?? fee.title)}`, fee.id, 'more:price');
+  const renews = input.findings.find((f) => f.pattern === 'forced_continuity');
+  if (renews)
+    add(
+      'This renews by itself: note the price, the date and how to cancel',
+      renews.id,
+      'more:price',
+    );
 
   for (const n of input.safety.filter((x) => x.id?.startsWith('site-notice')))
-    points.push(`Read this before you pay: ${lower(n.title.replace(/^The shop's notice: /, ''))}`);
+    add(
+      `Read this before you pay: ${lower(n.title.replace(/^The shop's notice: /, ''))}`,
+      n.id,
+      'more:site',
+    );
 
   // What the page leaves out.
   if (input.buyingPage && input.delivery !== undefined && !input.off.includes('delivery')) {
     const d = input.delivery;
-    if (d?.returns === 'No returns') points.push('This sale is final: it cannot be sent back');
-    const missing = [
-      d?.arrives ? null : 'a delivery date',
-      d?.shipping ? null : 'the shipping cost',
-      d?.returns ? null : 'a returns policy',
-    ].filter((x): x is string => x !== null);
-    if (missing.length > 0)
-      points.push(`Not stated on this page: ${missing.join(', ')}. Find it before you pay`);
+    if (d?.returns === 'No returns')
+      add('This sale is final: it cannot be sent back', 'dlv:returns', 'more:delivery');
+    const missing = (
+      [
+        ['arrives', 'a delivery date'],
+        ['shipping', 'the shipping cost'],
+        ['returns', 'a returns policy'],
+      ] as const
+    ).filter(([part]) => !d?.[part]);
+    if (missing.length > 0) {
+      // The shop's own policy page, when it links one: the press goes to that link.
+      const linked = missing.find(([part]) => input.policy?.includes(part));
+      add(
+        `Not stated on this page: ${missing.map(([, words]) => words).join(', ')}. ${linked ? "The shop's own page for it is here" : 'Find it before you pay'}`,
+        linked ? `find:${linked[0]}` : undefined,
+        'more:delivery',
+      );
+    }
   }
   const delivery = row('delivery');
   if (delivery?.state === 'warning')
-    points.push(`${delivery.line}: pay in a way you can claim back`);
+    add(`${delivery.line}: pay in a way you can claim back`, undefined, 'more:delivery');
+  const low = input.lowReviews;
   const reviews = row('reviews');
   if (reviews?.state === 'warning')
-    points.push(`Read the low reviews first: ${lower(reviews.line)}`);
+    add(
+      `Read the low reviews first: ${lower(reviews.line)}`,
+      low ? 'rev:low' : undefined,
+      'more:reviews',
+    );
+  else if (low)
+    add(
+      low.ratings
+        ? `See where the low ratings are: ${String(low.count)}${low.pct ? '%' : ''} of them are one or two stars`
+        : `See the ${low.count === 1 ? 'low-star review' : `${String(low.count)} low-star reviews`} on this page`,
+      'rev:low',
+      'more:reviews',
+    );
 
   const hurry = input.findings.find((f) => f.proven && !f.cost && f.pattern === 'fake_urgency');
-  if (hurry) points.push('The countdown is not real: take the time you need');
+  if (hurry) add('The countdown is not real: take the time you need', hurry.id, 'more:pressure');
 
-  return [...new Set(points)].slice(0, 5);
+  return points.filter((p, i) => points.findIndex((o) => o.text === p.text) === i).slice(0, 5);
 }
 
 /** The row that matters most: a Site warning, then any warning, then the first note. */

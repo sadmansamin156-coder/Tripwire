@@ -116,3 +116,21 @@ export function deliveryGap(promise: string | null, buyerDays: number[]): string
   if (max <= promised) return null;
   return `The page says "${promise ?? ''}"; buyers who gave a time say ${min === max ? String(min) : `${String(min)} to ${String(max)}`} days.`;
 }
+
+/** [Ember, 8 Dec 2026] Sir's order: the buyer should not hunt. When the page does not
+ *  state a delivery date, the shipping cost or the returns policy, this is the shop's
+ *  own link to the page that does, so one press takes the buyer to it. */
+export function policyLinks(
+  doc: Document,
+  shown: (el: Element) => boolean,
+): Partial<Record<DeliveryPart, Element>> {
+  const found: Partial<Record<DeliveryPart, Element>> = {};
+  for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
+    const text = `${a.textContent} ${(a.getAttribute('href') ?? '').replace(/[-_/]/g, ' ')}`;
+    if (text.length > 200 || !shown(a)) continue;
+    if (!found.returns && /\b(returns?|refunds?|exchanges?)\b/i.test(text)) found.returns = a;
+    if (!found.shipping && /\b(shipping|delivery)\b/i.test(text)) found.shipping = a;
+  }
+  if (found.shipping) found.arrives = found.shipping;
+  return found;
+}

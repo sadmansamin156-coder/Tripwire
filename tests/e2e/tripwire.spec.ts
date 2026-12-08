@@ -121,13 +121,14 @@ test.describe('scan results on the Demo Shop', () => {
     await waitForFinal(page);
 
     await expect(p.rows).toHaveCount(3);
-    await expect(p.numeral).toHaveText('73');
-    await expect(p.band).toHaveText('Some pressure');
-    await expect(p.live).toHaveText('Scan complete: 3 findings, trust score 73.');
+    // [Ember, 8 Dec 2026] The average of five areas: Pressure 73, the other four 100.
+    await expect(p.numeral).toHaveText('95');
+    await expect(p.band).toHaveText('Mostly clear');
+    await expect(p.live).toHaveText('Scan complete: 3 findings, trust score 95.');
     // [Ember, 30 Nov 2026] First visit: the reset is not yet measured, so Medium; the reload test proves it.
     await expect(p.rows.first()).toHaveAttribute(
       'aria-label',
-      /^Finding 1 of 3: Countdown pressure, medium confidence\./,
+      /^Finding 1 of 3: Countdown pressure, judged by IBM Granite, medium confidence\./,
     );
     await expect(page.locator('[data-tripwire]')).toHaveCount(3);
     const numbers = await page
@@ -150,12 +151,19 @@ test.describe('scan results on the Demo Shop', () => {
     await expect(p.briefRow('pressure').locator('.b-line')).toHaveText(
       '3 possible tricks, none proven',
     );
-    await expect(p.partsChart.locator('.ch-row')).toHaveCount(3);
-    const lost = (await p.partsChart.locator('.ch-value').allInnerTexts()).reduce(
-      (n, v) => n + Number(v.replace('−', '')),
-      0,
+    // One bar for each area, and the dial is their average.
+    await expect(p.partsChart.locator('.ch-label')).toHaveText([
+      'Site',
+      'Trackers',
+      'Pressure',
+      'Price',
+      'Delivery',
+    ]);
+    await expect(p.partsChart.locator('.ch-value')).toHaveText(['100', '100', '73', '100', '100']);
+    await expect(p.partsChart.locator('.ch-note')).toHaveText(
+      'The score is the average of these 5 areas.',
     );
-    expect(lost).toBe(100 - 73);
+    await expect(p.root.locator('.ring .marks line')).toHaveCount(5);
   });
 
   test('clean page: calm check, score 100, no badge', async ({ page, worker }) => {
@@ -164,7 +172,7 @@ test.describe('scan results on the Demo Shop', () => {
     await waitForFinal(page);
     const p = panel(page);
     await expect(p.numeral).toHaveText('100');
-    await expect(p.band).toHaveText('No pressure tricks');
+    await expect(p.band).toHaveText('All clear');
     await expect(p.calm).toContainText('Nothing to flag on this page.');
     await expect(p.rows).toHaveCount(0);
     await expect(p.trackers).toHaveCount(0);
@@ -186,7 +194,10 @@ test.describe('scan results on the Demo Shop', () => {
     await clickToolbar(worker);
     await waitForFinal(page);
     const row = panel(page).rows.filter({ hasText: 'Countdown pressure' });
-    await expect(row).toHaveAttribute('aria-label', /Countdown pressure, high confidence\./);
+    await expect(row).toHaveAttribute(
+      'aria-label',
+      /Countdown pressure, measured on the page, high confidence\./,
+    );
   });
 
   // [Ember, 30 Nov 2026] From the field test on a real marketplace (seven bogus rows).
@@ -222,7 +233,10 @@ test.describe('scan results on the Demo Shop', () => {
       'title',
       /^\$12\.00 is the price of Deodorant 75 ml; Eau de Parfum 50 ml costs \$64\.00\n/,
     );
-    await expect(p.rows.first()).toHaveAttribute('aria-label', /Price catch, high confidence\./);
+    await expect(p.rows.first()).toHaveAttribute(
+      'aria-label',
+      /Price catch, measured on the page, high confidence\./,
+    );
     await expect(p.dealsHeader).toHaveText('Deal maths');
     await expect(p.deals).toHaveCount(8);
     await expect(p.deals.first()).toContainText('Take 3, pay $48.00: $16.00 each, 33% off.');
@@ -230,8 +244,9 @@ test.describe('scan results on the Demo Shop', () => {
       'charged unless you cancel',
     );
     await expect(page.locator('[data-tripwire]')).toHaveCount(4);
-    // Two catches of one kind count towards the score; deals never do.
-    await expect(p.numeral).toHaveText('76');
+    // Two catches of one kind take 24 off Price; a catch Tripwire is sure of holds the
+    // average at 79. Deals take nothing off.
+    await expect(p.numeral).toHaveText('79');
   });
 
   test('settings: a check switched off is not run', async ({ page, worker }) => {
@@ -246,8 +261,8 @@ test.describe('scan results on the Demo Shop', () => {
     await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
   });
 
-  // [Ember, 1 Dec 2026] Who is watching: listed, never scored.
-  test('tracked page: trackers listed, the cookie banner noted, score untouched', async ({
+  // [Ember, 1 Dec 2026] Who is watching: listed.
+  test('tracked page: trackers listed, the cookie banner noted, a note in the score', async ({
     page,
     worker,
     context,
@@ -259,7 +274,9 @@ test.describe('scan results on the Demo Shop', () => {
     await waitForFinal(page);
     const p = panel(page);
     await expect(p.rows).toHaveCount(0);
-    await expect(p.numeral).toHaveText('100');
+    // [Ember, 8 Dec 2026] Trackers found make that area a note (75): the average of
+    // Site 100, Trackers 75 and Pressure 100 is 92.
+    await expect(p.numeral).toHaveText('92');
     // [Ember, 6 Dec 2026] The detail waits under More.
     await openMore(page, 'trackers');
     await expect(p.trackersHeader).toHaveText('Trackers');
@@ -333,7 +350,9 @@ test.describe('scan results on the Demo Shop', () => {
     await expect(p.rejChart.locator('.ch-legend li')).toHaveText(['Advertising']);
     await expect(p.rejChart.locator('.ch-cb.ch-s1')).toHaveCount(2);
     await expect(p.rejChart.locator('.ch-gl i').last()).toHaveText(/\d s$/);
-    await expect(p.numeral).toHaveText('100'); // never scored
+    // Trackers that kept loading after Reject make the area a warning (40): the average
+    // is 80, held at 79.
+    await expect(p.numeral).toHaveText('79');
   });
 
   test('tracked page: Accept ends the watch, nothing is listed', async ({
@@ -361,7 +380,8 @@ test.describe('scan results on the Demo Shop', () => {
     await waitForFinal(page);
     const p = panel(page);
     await expect(p.rows).toHaveCount(0);
-    await expect(p.numeral).toHaveText('100');
+    // [Ember, 8 Dec 2026] A rating that does not add up is a warning in Reviews: 79.
+    await expect(p.numeral).toHaveText('79');
     // [Ember, 6 Dec 2026] The detail waits under More.
     await openMore(page, 'reviews');
     await expect(p.reviewsHeader).toHaveText('Reviews');
@@ -419,7 +439,7 @@ test.describe('scan results on the Demo Shop', () => {
     await expect(p.reportDoc.locator('.rp-url')).toHaveText('http://localhost:4173/product.html');
     await expect(p.reportDoc.locator('h2')).toHaveText([
       'Summary',
-      'Where the score went',
+      'How the score is made',
       'Findings',
     ]);
     await expect(p.reportDoc.locator('.rp-tag')).toHaveCount(3);
@@ -432,7 +452,7 @@ test.describe('scan results on the Demo Shop', () => {
     expect(file.suggestedFilename()).toMatch(/^tripwire-report-localhost-\d{4}-\d{2}-\d{2}\.html$/);
     await expect(p.sheetStatus.locator('.ok-mark')).toBeVisible(); // the success tick
     const saved = readFileSync((await file.path()) ?? '', 'utf8');
-    expect(saved).toContain('Where the score went');
+    expect(saved).toContain('How the score is made');
     expect(saved).toContain("default-src 'none'");
     await expect(p.sheetStatus).toContainText('Saved as');
     await p.root.locator('.back').click();
@@ -558,7 +578,7 @@ test.describe('interaction', () => {
     const p = panel(page);
     await expect(p.live).toHaveText(/^Scan complete/, { timeout: 30_000 });
     // No count-up: the final number is already there, and no row waits to enter.
-    await expect(p.numeral).toHaveText('73');
+    await expect(p.numeral).toHaveText('95');
     await expect(page.locator('tripwire-root .row.enter')).toHaveCount(0);
   });
 });
@@ -767,7 +787,7 @@ test.describe('motion rules', () => {
 test.describe('brief', () => {
   const state = (page: Page, key: string) => panel(page).briefRow(key);
 
-  test('reviews page: the dial reads "No pressure tricks" beside a Reviews warning', async ({
+  test('reviews page: a Reviews warning lowers the dial, with no trick on the page', async ({
     page,
     worker,
   }) => {
@@ -775,8 +795,8 @@ test.describe('brief', () => {
     await clickToolbar(worker);
     await waitForFinal(page);
     const p = panel(page);
-    await expect(p.numeral).toHaveText('100');
-    await expect(p.band).toHaveText('No pressure tricks');
+    await expect(p.numeral).toHaveText('79');
+    await expect(p.band).toHaveText('Some concerns');
     await expect(p.summary).toHaveText('Other things to know below');
     await expect(state(page, 'reviews')).toHaveAttribute('data-state', 'warning');
     await expect(state(page, 'reviews').locator('.b-line')).toHaveText(/^Says 4\.8/);
@@ -799,7 +819,7 @@ test.describe('brief', () => {
     await waitForFinal(page);
     const p = panel(page);
     await expect(state(page, 'price')).toHaveAttribute('data-state', 'warning');
-    await expect(p.band).toHaveText('Some pressure');
+    await expect(p.band).toHaveText('Some concerns');
     await expect(state(page, 'pressure').locator('.b-line')).toHaveText(
       'No tricks apart from the price',
     );
@@ -848,7 +868,7 @@ test.describe('brief', () => {
     );
   });
 
-  test('a top-band score with a finding reads "Low pressure", never "No pressure tricks"', async ({
+  test('a site warning holds the dial below the top band, whatever else is clear', async ({
     page,
     worker,
   }) => {
@@ -857,7 +877,8 @@ test.describe('brief', () => {
     await waitForFinal(page);
     const p = panel(page);
     await expect(p.rows).toHaveCount(1);
-    await expect(p.band).toHaveText('Low pressure');
+    await expect(p.band).toHaveText('Some concerns');
+    await expect(p.numeral).toHaveText('79');
     await expect(state(page, 'pressure')).toHaveAttribute('data-state', 'note');
   });
 
@@ -943,9 +964,10 @@ test.describe('brief', () => {
       );
     expect(await kept('local')).toEqual([]);
     expect((await kept('session')).some((k) => k.startsWith('tripwire_timers_'))).toBe(true);
-    // No second click: the next pages open the panel themselves.
+    // No second click: the next pages open Tripwire themselves, as its capsule.
     await page.goto(`${SHOP}/cart.html`);
     await waitForFinal(page);
+    await expect(panel(page).dialog).toHaveClass(/mini/);
     await expect(panel(page).live).toHaveText(/^Scan complete: 4 findings/);
     await page.goto(`${SHOP}/checkout.html`);
     await waitForFinal(page);
@@ -953,6 +975,7 @@ test.describe('brief', () => {
       'Advertised $49.00, now $68.36 at checkout',
     );
     // The cross puts it away for good: the next page is left alone.
+    await panel(page).root.locator('.pill').click();
     await panel(page).close.click();
     await expect.poll(following).toBe(0);
     // Job done: the readings go with it, and still nothing is on disk.
@@ -990,8 +1013,11 @@ test.describe('brief', () => {
     const stay = root.locator('.stay');
     await expect(stay).not.toHaveClass(/\bon\b/);
     await expect(root.locator('.stay-btn')).toBeHidden();
-    // Nobody moves: the question comes with 30 seconds left, and counts down.
+    // Nobody moves: the question comes with 30 seconds left, and counts down. Tripwire
+    // was its capsule; it opens so the question can be seen and answered.
+    await expect(root.locator('.panel')).toHaveClass(/mini/);
     await expect(stay).toHaveClass(/\bon\b/, { timeout: 45_000 });
+    await expect(root.locator('.panel')).not.toHaveClass(/mini/);
     await expect(root.locator('.stay-text')).toHaveText(/^Still there\? Closing in \d+ s$/);
     await expect(root.locator('.stay-sr')).toHaveText(
       /^Still there\? Tripwire closes in \d+ seconds\. Press Stay to keep it open\.$/,
@@ -1496,7 +1522,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.locator('#proxy')).toHaveValue('http://localhost:3001/classify');
       // [Ember, 30 Nov 2026] Every check starts on, and a switch is remembered.
       // [Ember, 8 Dec 2026] All but one: remembering is off until the buyer turns it on.
-      await expect(page.locator('.switch.check[aria-checked="true"]')).toHaveCount(16);
+      await expect(page.locator('.switch.check[aria-checked="true"]')).toHaveCount(17);
       await expect(page.locator('.switch.check[data-check="history"]')).toHaveAttribute(
         'aria-checked',
         'false',
@@ -2251,8 +2277,8 @@ test.describe('more view sections', () => {
     await waitForFinal(page);
     const line = await panel(page).briefRow('trackers').locator('.b-line').innerText();
     await openMore(page);
-    // Nothing lowered the score and nothing else was found: Trackers stands alone.
-    expect(await shown(page)).toEqual(['trackers']);
+    // Trackers, and how the score is made (every page has that now).
+    expect(await shown(page)).toEqual(['trackers', 'proof']);
     const trackers = secs(page).and(page.locator('[data-sec="trackers"]'));
     await expect(trackers.locator('.sec-title')).toHaveText('Trackers');
     await expect(trackers.locator('.sec-count')).toHaveText('4');
@@ -2294,7 +2320,7 @@ test.describe('more view sections', () => {
     expect(names.length).toBeGreaterThan(1);
     await expect(
       secs(page).and(page.locator('[data-sec="proof"]')).locator('.sec-line'),
-    ).toHaveText('How the score of 69 was reached');
+    ).toHaveText('How the score of 79 was reached');
     const focused = (): Promise<string> =>
       page.evaluate(() => {
         const el = document.querySelector('tripwire-root')?.shadowRoot?.activeElement;
@@ -2442,7 +2468,7 @@ test.describe('settings in the panel', () => {
     const root = await openSettings(page);
     await expect(root.locator('.set-forget')).toHaveText('Nothing remembered');
     await expect(root.locator('.set-forget')).toBeDisabled();
-    await expect(root.locator('.switch')).toHaveCount(18);
+    await expect(root.locator('.switch')).toHaveCount(19);
     // The probe stops a pixel inside each edge: 42 measured is a 44 pt target.
     expect(await hitBox(page, 'tripwire-root', '.more-body .switch')).toBeGreaterThanOrEqual(42);
     expect(await hitBox(page, 'tripwire-root', '.set-all')).toBeGreaterThanOrEqual(42);
@@ -2467,9 +2493,9 @@ test.describe('settings in the panel', () => {
     await expect(page).toHaveTitle('Tripwire: all settings');
     await expect(page.locator('#checks > h2')).toHaveText(groups);
     const onPage = await page.locator('#checks label').allTextContents();
-    expect(onPage).toHaveLength(17);
+    expect(onPage).toHaveLength(18);
     // The panel has one switch more, after the checks: "Show low-confidence findings".
-    expect(inPanel.slice(0, 17)).toEqual(onPage);
+    expect(inPanel.slice(0, 18)).toEqual(onPage);
   });
 
   // [Ember, 6 Dec 2026] One source for the privacy wording: the panel and the settings
@@ -2535,7 +2561,7 @@ test.describe('buyers and delivery', () => {
     // The review check's own rows are still six, and none of these is counted a finding.
     await expect(p.reviews).toHaveCount(6);
     await expect(p.rows).toHaveCount(0);
-    await expect(p.numeral).toHaveText('100');
+    await expect(p.numeral).toHaveText('79');
   });
 
   // [Ember, 6 Dec 2026] The section asked for is the one in view, not one below the fold.
@@ -2738,5 +2764,96 @@ test.describe('the capsule', () => {
     const d = await box();
     expect(Math.round(d.x + d.width)).toBe(Math.round(c.x + c.width));
     expect(Math.round(d.y)).toBe(Math.round(c.y));
+  });
+});
+
+// [Ember, 8 Dec 2026] The streaming check, on the two Demo Stream pages.
+test.describe('stream', () => {
+  test('the free page: every trick found, "Before you watch", one press to each place', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await stubTrackers(context);
+    await page.goto(`${SHOP}/stream-free.html`);
+    await page.waitForLoadState('load');
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    const root = p.root;
+    // The two tricks, named for what was measured, each marked Measured.
+    await expect(
+      root.locator('.row .title', { hasText: 'Invisible layer over the player' }),
+    ).toHaveCount(1);
+    await expect(
+      root.locator('.row .title', { hasText: 'A Play button that leads elsewhere' }),
+    ).toHaveCount(2);
+    await expect(root.locator('.row .src[data-src="measured"]').first()).toHaveText('Measured');
+    await expect(
+      root.locator('.row .note', { hasText: 'your first click goes to win-prizes.example' }),
+    ).toHaveCount(1);
+    // The list, headed for a page to watch, in the plan's order, capped at five.
+    await expect(root.locator('#tw-todo-h')).toHaveText('Before you watch');
+    await expect(root.locator('.todo:not(.find) .todo-btn')).toHaveText([
+      'Your first click on the player goes elsewhere: see the layer',
+      '2 buttons that say Play lead to other sites: see which',
+      'Give no card for a free account: see where it asks',
+      'Do not press Allow: it lets this site send adverts',
+      'Adverts may open by themselves: close them, install nothing',
+    ]);
+    expect(await hitBox(page, 'tripwire-root', '.todo-btn')).toBeGreaterThanOrEqual(42);
+    await expect(p.briefRow('site')).toHaveAttribute('data-state', 'warning');
+    await expect(p.numeral).not.toHaveText('100');
+    await page.screenshot({ path: `${SCREENS}/stream-free.png` });
+    // One press to each place.
+    const todo = root.locator('.todo:not(.find) .todo-btn');
+    await todo.nth(1).click();
+    await expect(page.locator('.controls a').first()).toBeInViewport();
+    await todo.nth(2).click();
+    await expect(page.locator('#cc')).toBeInViewport();
+    await todo.nth(3).click();
+    await expect(page.locator('#allow-box')).toBeInViewport();
+    await todo.nth(0).click();
+    await expect(page.locator('video')).toBeInViewport();
+    await todo.nth(4).click();
+    await expect(root.locator('details[data-sec="trackers"]')).toHaveAttribute('open', '');
+    await expect(root.locator('.row.tracker .expl').first()).toHaveText(
+      'Opens adverts in new windows when you click',
+    );
+  });
+
+  test('the paid page: its price stated, no streaming warnings', async ({ page, worker }) => {
+    await page.goto(`${SHOP}/stream-paid.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.root.locator('.row .title', { hasText: 'Invisible layer' })).toHaveCount(0);
+    await expect(p.root.locator('.row .title', { hasText: 'A Play button' })).toHaveCount(0);
+    await expect(p.briefRow('site')).not.toHaveAttribute('data-state', 'warning');
+    await openMore(page, 'site');
+    await expect(
+      p.safety.filter({ hasText: 'A paid streaming service: $9.99 a month' }),
+    ).toHaveCount(1);
+  });
+
+  test('switched off, the free page shows none of it; a shop page never does', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await stubTrackers(context);
+    await worker.evaluate(() => chrome.storage.local.set({ checksOff: ['stream'] }));
+    await page.goto(`${SHOP}/stream-free.html`);
+    await page.waitForLoadState('load');
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const root = panel(page).root;
+    await expect(root.locator('.row .title', { hasText: 'Invisible layer' })).toHaveCount(0);
+    await expect(root.locator('.todo-btn', { hasText: 'Do not press Allow' })).toHaveCount(0);
+    await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(root.locator('#tw-todo-h')).toHaveText('Before you buy');
   });
 });

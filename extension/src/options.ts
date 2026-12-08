@@ -374,9 +374,9 @@ function bandOf(score: number): string {
 }
 
 const BAND_WORDS: Record<string, string> = {
-  straightforward: 'Straightforward',
-  some_pressure: 'Some pressure',
-  manipulative: 'Manipulative',
+  straightforward: 'Mostly clear',
+  some_pressure: 'Some concerns',
+  manipulative: 'Serious concerns',
 };
 
 async function readSites(): Promise<SiteRow[]> {

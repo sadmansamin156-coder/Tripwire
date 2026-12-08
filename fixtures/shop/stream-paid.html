@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- [Ember, 8 Dec 2026] Demo Stream, the paid page. A made-up service ("Northwind
+       Play") with a player, a stated price and a sign-in, and none of the tricks. -->
+  <title>Watch Harbour Lights, Season 1 — Northwind Play</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #fbfbfd; color: #1d1d1f; }
+    .bar { display: flex; gap: 24px; align-items: center; padding: 14px 32px; border-bottom: 1px solid #e3e3e8; }
+    .bar strong { font-size: 18px; }
+    .bar a { margin-left: auto; padding: 8px 16px; border-radius: 8px; background: #1d1d1f; color: #fff; text-decoration: none; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 32px 80px; }
+    h1 { font-size: 24px; margin: 0 0 16px; }
+    .player { border-radius: 12px; overflow: hidden; background: #000; }
+    video { display: block; width: 100%; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #1f4037, #99f2c8); }
+    .plan { margin-top: 20px; padding: 16px 18px; border: 1px solid #e3e3e8; border-radius: 12px; }
+    footer { margin-top: 40px; font-size: 13px; color: #6e6e73; display: flex; gap: 18px; }
+  </style>
+</head>
+<body>
+  <div class="bar"><strong>Northwind Play</strong><span>Series</span><span>Films</span><a href="account.html">Sign in</a></div>
+  <main>
+    <h1>Harbour Lights, Season 1, Episode 1</h1>
+    <div class="player"><video preload="none" controls aria-label="Harbour Lights, episode 1"></video></div>
+    <div class="plan">
+      <p><strong>7 days free, then $9.99/month.</strong> Cancel any time from your account page, in two clicks.</p>
+    </div>
+    <footer><a href="index.html">Terms</a><a href="index.html">Privacy</a><a href="index.html">Contact</a><a href="account.html">Cancel your plan</a></footer>
+  </main>
+</body>
+</html>

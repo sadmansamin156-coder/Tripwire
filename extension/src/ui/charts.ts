@@ -100,9 +100,10 @@ export interface Bar {
   slot?: number;
 }
 
-/** Horizontal bars, longest = full track. */
-export function barChart(bars: Bar[], label: string): string {
-  const max = Math.max(1, ...bars.map((b) => b.value));
+/** Horizontal bars, longest = full track; with `of`, a bar of that value is the full
+ *  track (a score out of 100). */
+export function barChart(bars: Bar[], label: string, of?: number): string {
+  const max = of ?? Math.max(1, ...bars.map((b) => b.value));
   const rows = bars
     .map((b) => {
       const w = Math.max(0, Math.min(100, (b.value / max) * 100));

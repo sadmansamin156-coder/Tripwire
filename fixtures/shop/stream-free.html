@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- [Ember, 8 Dec 2026] Demo Stream, the free page. A made-up site ("Kumo Stream"), a
+       made-up series ("Tidefall"), no real title or artwork. It carries every trick the
+       streaming check looks for, so the browser tests can prove each one. Every outside
+       address is a .example name or is answered locally by the test suite. -->
+  <title>Watch Tidefall Episode 4 free — Kumo Stream</title>
+  <script async src="https://cdn.popads.net/pop.js"></script>
+  <script async src="https://a.adsterra.com/tag.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #12131a; color: #e9e9f1; }
+    a { color: #9db7ff; }
+    .bar { display: flex; gap: 24px; align-items: center; padding: 14px 32px; border-bottom: 1px solid #262838; }
+    .bar strong { font-size: 18px; letter-spacing: 0.02em; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 32px 80px; }
+    h1 { font-size: 24px; margin: 0 0 16px; }
+    .stage { position: relative; }
+    .player { border-radius: 12px; overflow: hidden; background: #000; }
+    video { display: block; width: 100%; aspect-ratio: 16 / 9; background: linear-gradient(135deg, #283048, #859398); }
+    /* The trick: a see-through link laid over the whole player. */
+    .veil { position: absolute; inset: 0; z-index: 5; }
+    .controls { display: flex; gap: 12px; margin: 16px 0; }
+    .controls a { padding: 12px 22px; border-radius: 10px; background: #e5484d; color: #fff; font-weight: 700; text-decoration: none; }
+    .mirrors { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 28px; font-size: 14px; }
+    .box { margin: 20px 0; padding: 16px 18px; border: 1px solid #2c2f44; border-radius: 12px; background: #191b27; }
+    .box h2 { margin: 0 0 10px; font-size: 17px; }
+    label { display: block; margin: 10px 0 4px; font-size: 13px; color: #a8abc0; }
+    input { width: 260px; padding: 10px 12px; border-radius: 8px; border: 1px solid #34374f; background: #10111a; color: inherit; }
+    button { margin-top: 14px; padding: 10px 18px; border: 0; border-radius: 8px; background: #3e63dd; color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="bar"><strong>Kumo Stream</strong><span>Series</span><span>Films</span><span>New this week</span></div>
+  <main>
+    <h1>Tidefall, Episode 4: The Lantern Room</h1>
+    <div class="stage">
+      <div class="player"><video preload="none" aria-label="Tidefall, episode 4"></video></div>
+      <a class="veil" href="https://win-prizes.example/spin" aria-hidden="false"></a>
+    </div>
+    <div class="controls">
+      <a href="https://hd-player.example/tidefall-4">Watch in HD</a>
+      <a href="https://hd-player.example/get">Download</a>
+    </div>
+    <div class="mirrors">
+      Other servers:
+      <a href="https://mirror-one.example/t4">Server 1</a>
+      <a href="https://mirror-two.example/t4">Server 2</a>
+      <a href="https://fastplay.example/t4">Server 3</a>
+      <a href="https://vidnest.example/t4">Server 4</a>
+      <a href="https://streambay.example/t4">Server 5</a>
+    </div>
+    <div class="box" id="allow-box">
+      <p>Click "Allow" to continue watching Tidefall in full quality.</p>
+    </div>
+    <div class="box" id="join">
+      <h2>Create your free account</h2>
+      <p>No charge. We only need a card to confirm your region.</p>
+      <form action="#" onsubmit="return false">
+        <label for="cc">Card number</label>
+        <input id="cc" name="cardnumber" autocomplete="cc-number" inputmode="numeric">
+        <label for="exp">Expiry</label>
+        <input id="exp" name="exp" autocomplete="cc-exp">
+        <br><button type="submit">Create account</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

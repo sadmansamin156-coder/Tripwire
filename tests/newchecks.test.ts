@@ -29,7 +29,6 @@ import {
   DISCLAIMER,
   type ReportInput,
 } from '../extension/src/report.js';
-import { scoreParts } from '../extension/src/merge.js';
 import { barChart, columnChart, niceTicks, secondsTick } from '../extension/src/ui/charts.js';
 import { isUsableSummary, plainSummary } from '../proxy/src/report.js';
 import { reportUrl } from '../extension/src/proxyClient.js';
@@ -320,15 +319,20 @@ describe('the evidence pack', () => {
       {
         ...input(),
         score: 62,
-        band: 'Some pressure',
-        findings: [{ ...input().findings[0]!, points: 15 }],
+        band: 'Some concerns',
+        areas: [
+          { label: 'Site', score: 100 },
+          { label: 'Pressure', score: 85 },
+        ],
+        held: 14,
       },
       'I visited the website.',
       true,
     );
     expect(body).toContain('Trust score');
-    expect(body).toContain('Where the score went');
-    expect(body).toContain('−15');
+    expect(body).toContain('How the score is made');
+    expect(body).toContain('>85<');
+    expect(body).toContain('holds it at 79 or below (−14)');
     expect(body).toContain('>Measured<');
     expect(body).toContain('After pressing Reject');
     expect(body).toContain('class="ch-col"');
@@ -411,28 +415,6 @@ describe('the evidence pack', () => {
       ),
     ).toBe(false);
     expect(isUsableSummary(plainSummary(facts), facts)).toBe(true);
-  });
-
-  it('splits the lost points between findings so they add up', () => {
-    const f = (id: string, pattern: 'fake_urgency' | 'false_scarcity', confidence: number) =>
-      ({
-        id,
-        pattern,
-        title: id,
-        explanation: '',
-        confidence,
-        band: confidence >= 0.8 ? 'high' : 'medium',
-        el: document.body,
-      }) as const;
-    const findings = [
-      f('a', 'fake_urgency', 0.75),
-      f('b', 'false_scarcity', 0.75),
-      f('c', 'false_scarcity', 0.75),
-    ];
-    const { parts, capped } = scoreParts([...findings], 73);
-    expect(parts.reduce((n, p) => n + p.points, 0)).toBe(100 - 74);
-    expect(capped).toBe(1);
-    expect(scoreParts([f('h', 'fake_urgency', 0.95)], 79).capped).toBe(7);
   });
 
   it('finds the report address beside the classify one', () => {

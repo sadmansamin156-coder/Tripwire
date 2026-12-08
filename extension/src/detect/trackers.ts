@@ -14,6 +14,8 @@ export interface Tracker {
   kind: TrackerKind;
   /** One address that matched, for the tooltip. */
   host: string;
+  /** [Ember, 8 Dec 2026] An advert service that opens new windows on a click. */
+  forced?: boolean;
 }
 
 interface Rule {
@@ -23,6 +25,7 @@ interface Rule {
   hosts: string[];
   /** Optional: the full address must also match. */
   url?: RegExp;
+  forced?: true;
 }
 
 // Order matters: the first rule that matches an address wins, so the narrow Google
@@ -62,6 +65,21 @@ const RULES: Rule[] = [
       'adservice.google.com',
     ],
   },
+  // [Ember, 8 Dec 2026] The advert services free streaming pages are paid by: they open
+  // new windows on a click (pop-unders) and send the visitor on. Each address here was
+  // asked directly on 8 Dec 2026 and answered as that company. Left out because they
+  // could not be confirmed that way: onclickads.net (a parked page), adsterratools.com
+  // (404), exosrv.com and hilltopads.net (no answer), hilltopads.com (a bot check).
+  { company: 'PropellerAds', kind: 'ads', hosts: ['propellerads.com'], forced: true },
+  { company: 'Monetag', kind: 'ads', hosts: ['monetag.com'], forced: true },
+  { company: 'Adsterra', kind: 'ads', hosts: ['adsterra.com'], forced: true },
+  { company: 'ExoClick', kind: 'ads', hosts: ['exoclick.com'], forced: true },
+  { company: 'PopAds', kind: 'ads', hosts: ['popads.net'], forced: true },
+  { company: 'PopCash', kind: 'ads', hosts: ['popcash.net'], forced: true },
+  { company: 'Clickadu', kind: 'ads', hosts: ['clickadu.com'], forced: true },
+  { company: 'Adcash', kind: 'ads', hosts: ['adcash.com'], forced: true },
+  { company: 'JuicyAds', kind: 'ads', hosts: ['juicyads.com'], forced: true },
+  { company: 'TrafficStars', kind: 'ads', hosts: ['trafficstars.com'], forced: true },
   { company: 'Meta', kind: 'ads', hosts: ['connect.facebook.net'] },
   { company: 'Meta', kind: 'ads', hosts: ['facebook.com'], url: /facebook\.com\/tr\b/i },
   { company: 'TikTok', kind: 'ads', hosts: ['analytics.tiktok.com'] },
@@ -163,6 +181,7 @@ export function findTrackers(urls: string[], pageHost: string): Tracker[] {
       company: rule.company,
       kind: rule.kind,
       host: hostOf(url) ?? '',
+      ...(rule.forced ? { forced: true } : {}),
     });
   }
   return [...seen.values()]

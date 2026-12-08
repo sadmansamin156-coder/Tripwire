@@ -4,7 +4,8 @@
 // built from what the scan measured. Pure functions: no DOM, no chrome. A row never
 // guesses: without its inputs it is not shown, except Site, Trackers and Pressure,
 // which always answer. The Delivery row arrives with the delivery steps.
-import type { PatternId } from './types.js';
+import type { Finding, PatternId } from './types.js';
+import { STREAM_TITLES, computeTrustScore } from './merge.js';
 import type { TrackerKind } from './detect/trackers.js';
 
 export type BriefKey = 'site' | 'trackers' | 'pressure' | 'price' | 'reviews' | 'delivery';
@@ -19,6 +20,8 @@ export interface BriefRow {
 
 export interface BriefInput {
   isShop: boolean;
+  /** [Ember, 8 Dec 2026] A page there to be watched: the list is "Before you watch". */
+  stream?: { cost: 'paid' | 'free' | 'unknown' } | null | undefined;
   /** [Ember, 8 Dec 2026] `cost`: a paid extra added without the buyer asking (a box
    *  ticked for them, a switch already on, a line put in the cart). */
   findings: {
@@ -135,7 +138,7 @@ function pressureRow(input: BriefInput): BriefRow {
     return row('note', `${count(tricks.length, 'possible trick', 'possible tricks')}, none proven`);
   if (input.pending > 0)
     return row('note', `Granite is checking ${count(input.pending, 'suspect', 'suspects')}`);
-  // A price trick lowers the score too: under a dial that reads "Some pressure" this
+  // A price trick lowers the score too: under a dial that reads "Some concerns" this
   // row does not say there were none, it says where they are.
   const priced = input.findings.some((f) => PRICE_PATTERNS.includes(f.pattern));
   return row('clear', priced ? 'No tricks apart from the price' : 'No pressure tricks');
@@ -234,6 +237,56 @@ export function buildBrief(input: BriefInput): BriefRow[] {
   ].filter((r): r is BriefRow => r !== null);
 }
 
+// ── The score (Ember, 8 Dec 2026) ───────────────────────────────────────────
+// Sir's order: "when u score, score the average of all, not specific". Until now only
+// tricks took points off, so a site whose star rating did not add up, or whose trackers
+// ran after Reject, still read 100. Now every area the brief shows has a score out of
+// 100 and the Trust Score is their average. Pressure and Price keep the finer sum from
+// their findings (type and how sure); the others go by what the row says: clear 100,
+// a note 75, a warning 40. An area that is not shown, or is switched off, is left out,
+// never counted as 100.
+
+export interface Area {
+  key: BriefKey;
+  label: string;
+  state: BriefState;
+  score: number;
+}
+
+const STATE_SCORE: Record<BriefState, number> = { clear: 100, note: 75, warning: 40 };
+
+type Scored = Pick<Finding, 'id' | 'pattern' | 'confidence' | 'band'>;
+
+export function areaScores(input: BriefInput, findings: Scored[]): Area[] {
+  // A paid extra added for the buyer is a price matter, whatever trick put it there.
+  const costly = new Set(input.findings.filter((f) => f.cost).map((f) => f.id));
+  const priced = (f: Scored): boolean => PRICE_PATTERNS.includes(f.pattern) || costly.has(f.id);
+  return buildBrief(input)
+    .filter((row) => !input.off.includes(row.key))
+    .map(({ key, label, state }) => ({
+      key,
+      label,
+      state,
+      score:
+        key === 'pressure'
+          ? computeTrustScore(findings.filter((f) => !priced(f)))
+          : key === 'price'
+            ? computeTrustScore(findings.filter(priced))
+            : STATE_SCORE[state],
+    }));
+}
+
+/** The average, and the hold: with a warning in any area, or a trick Tripwire is highly
+ *  sure of, the score may not pass 79. Without it one bad area among five clean ones
+ *  averages to 90 and reads "Straightforward". `held` is what the hold took off. */
+export function averageScore(areas: Area[], findings: Scored[]): { score: number; held: number } {
+  if (areas.length === 0) return { score: 100, held: 0 };
+  const mean = Math.round(areas.reduce((sum, a) => sum + a.score, 0) / areas.length);
+  const hold = areas.some((a) => a.state === 'warning') || findings.some((f) => f.band === 'high');
+  const score = hold ? Math.min(mean, 79) : mean;
+  return { score, held: mean - score };
+}
+
 // ── Before you buy ───────────────────────────────────────────────────────────
 // [Ember, 8 Dec 2026] Sir's order: when the buyer goes to pay, a short list of what to
 // check or put right first, built from what was found and from what the page leaves
@@ -261,7 +314,57 @@ export function beforeYouBuy(input: BriefInput): Point[] {
     points.push({ text, go: go ?? fallback });
   };
 
-  const site = input.safety.find((n) => n.kind !== 'price' && n.level === 'warning');
+  // [Ember, 8 Dec 2026] Before you watch: on a streaming page these come first, each
+  // going to its place; the points for a purchase follow (a paid service is one).
+  if (input.stream) {
+    const note = (id: string): BriefInput['safety'][number] | undefined =>
+      input.safety.find((n) => n.id === id);
+    const place = (n: BriefInput['safety'][number]): string | undefined =>
+      n.placed ? n.id : undefined;
+    const claim = note('site-brand-claim');
+    const name = /^Says it is (.+), but this is not/.exec(claim?.title ?? '')?.[1];
+    if (claim && name)
+      add(`This is not ${name}'s own address: do not sign in here`, place(claim), 'more:site');
+    const layer = input.findings.find((f) => f.title === STREAM_TITLES.layer);
+    if (layer)
+      add(
+        'Your first click on the player goes elsewhere: see the layer',
+        layer.id,
+        'more:pressure',
+      );
+    const controls = input.findings.filter((f) => f.title === STREAM_TITLES.control);
+    if (controls[0])
+      add(
+        controls.length === 1
+          ? 'A button that says Play leads to another site: see which'
+          : `${String(controls.length)} buttons that say Play lead to other sites: see which`,
+        controls[0].id,
+        'more:pressure',
+      );
+    const card = note('pay-free-card');
+    if (card) add('Give no card for a free account: see where it asks', place(card), 'more:site');
+    const update = note('site-fake-update');
+    if (update)
+      add('Install nothing to watch: a film plays in the browser', place(update), 'more:site');
+    const allow = note('site-allow-bait');
+    if (allow) add('Do not press Allow: it lets this site send adverts', place(allow), 'more:site');
+    if (note('site-popunder'))
+      add(
+        'Adverts may open by themselves: close them, install nothing',
+        undefined,
+        'more:trackers',
+      );
+  }
+
+  const said = new Set([
+    'site-brand-claim',
+    'pay-free-card',
+    'site-fake-update',
+    'site-allow-bait',
+  ]);
+  const site = input.safety.find(
+    (n) => n.kind !== 'price' && n.level === 'warning' && !(input.stream && said.has(n.id ?? '')),
+  );
   if (site)
     add(
       `Hold your card details for now: ${lower(site.title)}`,

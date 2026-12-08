@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRICE_PATTERNS,
+  areaScores,
+  averageScore,
   beforeYouBuy,
   buildBrief,
   calmSummary,
@@ -663,5 +665,159 @@ describe('before you buy', () => {
         },
       }),
     ).toEqual(['The countdown is not real: take the time you need']);
+  });
+});
+
+// [Ember, 8 Dec 2026] Sir's order: the Trust Score is the average of every area.
+describe('score – the average of every area', () => {
+  const f = (
+    id: string,
+    pattern: 'fake_urgency' | 'hidden_costs' | 'sneaking',
+    confidence: number,
+  ) => ({ id, pattern, confidence, band: confidence >= 0.8 ? 'high' : 'medium' }) as const;
+  const scored = (over: Partial<BriefInput>, findings: ReturnType<typeof f>[] = []) => {
+    const input = {
+      ...base,
+      ...over,
+      findings: findings.map((x) => ({
+        id: x.id,
+        pattern: x.pattern,
+        title: x.id,
+        proven: false,
+        ...over.findings?.find((o) => o.id === x.id),
+      })),
+    };
+    const areas = areaScores(input, findings);
+    return { areas, ...averageScore(areas, findings) };
+  };
+  const of = (areas: { key: string; score: number }[]): Record<string, number> =>
+    Object.fromEntries(areas.map((a) => [a.key, a.score]));
+
+  it('every area clear is 100', () => {
+    const got = scored({ isShop: true });
+    expect(of(got.areas)).toEqual({ site: 100, trackers: 100, pressure: 100, price: 100 });
+    expect(got).toMatchObject({ score: 100, held: 0 });
+  });
+
+  it('a note in one area of three lowers the average: trackers that can record the screen', () => {
+    const got = scored({ trackers: [{ kind: 'replay', company: 'Hotjar' }] });
+    expect(of(got.areas)).toEqual({ site: 100, trackers: 75, pressure: 100 });
+    expect(got).toMatchObject({ score: 92, held: 0 }); // (100 + 75 + 100) / 3
+  });
+
+  it('an area that never moved the dial before does now: a rating that does not add up', () => {
+    const got = scored({ isShop: true, hasReviews: true, reviews: [{ title: 'Says 4.8 stars' }] });
+    expect(of(got.areas).reviews).toBe(40);
+    // (100 + 100 + 100 + 100 + 40) / 5 = 88, held at 79 by the warning.
+    expect(got).toMatchObject({ score: 79, held: 9 });
+  });
+
+  it('Pressure and Price keep the finer sum, each from its own findings', () => {
+    const got = scored({ isShop: true }, [
+      f('t', 'fake_urgency', 0.6), // 15 x 0.6 = 9 off Pressure
+      f('h', 'hidden_costs', 0.5), // 18 x 0.5 = 9 off Price
+    ]);
+    expect(of(got.areas)).toMatchObject({ pressure: 91, price: 91 });
+  });
+
+  it('a paid extra added for the buyer counts against Price, not Pressure', () => {
+    const got = scored({ isShop: true, findings: [{ id: 's', cost: true } as never] }, [
+      f('s', 'sneaking', 0.79),
+    ]);
+    expect(of(got.areas)).toMatchObject({ pressure: 100, price: 89 }); // 14 x 0.79 = 11
+  });
+
+  it('a trick Tripwire is highly sure of holds the score at 79, whatever the average', () => {
+    const got = scored({}, [f('t', 'fake_urgency', 0.95)]);
+    expect(of(got.areas).pressure).toBe(86);
+    expect(got).toMatchObject({ score: 79, held: 16 }); // (100 + 100 + 86) / 3 = 95
+  });
+
+  it('an area switched off is left out, not counted as 100', () => {
+    const got = scored({
+      off: ['trackers'],
+      safety: [{ level: 'caution', kind: 'site', title: 'x' }],
+    });
+    expect(of(got.areas)).toEqual({ site: 75, pressure: 100 });
+    expect(got.score).toBe(88);
+  });
+});
+
+// [Ember, 8 Dec 2026] Before you watch: the streaming points, their order and where each goes.
+describe('before you watch', () => {
+  const warn = (id: string, title: string, placed = true) =>
+    ({
+      id,
+      level: 'warning',
+      kind: id.startsWith('pay-') ? 'pay' : 'site',
+      title,
+      placed,
+    }) as const;
+  const finding = (id: string, title: string) =>
+    ({ id, pattern: 'disguised_ads', title, proven: true }) as const;
+  const watch = (over: Partial<BriefInput>) =>
+    beforeYouBuy({ ...base, stream: { cost: 'free' }, ...over });
+
+  it('the six points, in order, each with its place; the cap of five holds', () => {
+    const all = watch({
+      findings: [
+        finding('s1', 'Invisible layer over the player'),
+        finding('s2', 'A Play button that leads elsewhere'),
+        finding('s3', 'A Play button that leads elsewhere'),
+      ],
+      safety: [
+        warn('pay-free-card', 'Says it is free and asks for a card'),
+        warn('site-fake-update', 'Asks you to install something to watch'),
+        warn('site-allow-bait', 'Asks you to press Allow to keep watching'),
+        { id: 'site-popunder', level: 'caution', kind: 'site', title: 'Adverts here can open' },
+      ],
+    });
+    expect(all).toEqual([
+      { text: 'Your first click on the player goes elsewhere: see the layer', go: 's1' },
+      { text: '2 buttons that say Play lead to other sites: see which', go: 's2' },
+      { text: 'Give no card for a free account: see where it asks', go: 'pay-free-card' },
+      { text: 'Install nothing to watch: a film plays in the browser', go: 'site-fake-update' },
+      { text: 'Do not press Allow: it lets this site send adverts', go: 'site-allow-bait' },
+    ]);
+  });
+
+  it('adverts that open by themselves go to Trackers under More; one button is said as one', () => {
+    expect(
+      watch({
+        findings: [finding('s2', 'A Play button that leads elsewhere')],
+        safety: [{ id: 'site-popunder', level: 'caution', kind: 'site', title: 'Adverts' }],
+      }),
+    ).toEqual([
+      { text: 'A button that says Play leads to another site: see which', go: 's2' },
+      { text: 'Adverts may open by themselves: close them, install nothing', go: 'more:trackers' },
+    ]);
+  });
+
+  it('a page that is not the real one says so first, once, and not again as a card warning', () => {
+    const got = watch({
+      safety: [warn('site-brand-claim', 'Says it is Netflix, but this is not netflix.com', false)],
+    });
+    expect(got).toEqual([
+      { text: "This is not Netflix's own address: do not sign in here", go: 'more:site' },
+    ]);
+  });
+
+  it('a paid service with a trial that renews gives the renewal point', () => {
+    const got = beforeYouBuy({
+      ...base,
+      stream: { cost: 'paid' },
+      findings: [
+        { id: 'r', pattern: 'forced_continuity', title: 'Hidden subscription', proven: false },
+      ],
+    });
+    expect(got.map((p) => p.text)).toEqual([
+      'This renews by itself: note the price, the date and how to cancel',
+    ]);
+  });
+
+  it('none of it on a page that is not a streaming page', () => {
+    expect(
+      beforeYouBuy({ ...base, findings: [finding('s1', 'Invisible layer over the player')] }),
+    ).toEqual([]);
   });
 });

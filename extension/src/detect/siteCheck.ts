@@ -140,6 +140,9 @@ interface Brand {
   site: string;
   /** Other names the brand owns, e.g. Steam's "steamcommunity". */
   also?: string[];
+  /** [Ember, 8 Dec 2026] A streaming service: the streaming check can say "this is its
+   *  own address", and notices a page that wears its name elsewhere. */
+  stream?: true;
 }
 
 const BRANDS: Brand[] = [
@@ -157,7 +160,27 @@ const BRANDS: Brand[] = [
   { name: 'Shein', token: 'shein', site: 'shein.com' },
   { name: 'Temu', token: 'temu', site: 'temu.com' },
   { name: 'AliExpress', token: 'aliexpress', site: 'aliexpress.com' },
-  { name: 'Netflix', token: 'netflix', site: 'netflix.com' },
+  { name: 'Netflix', token: 'netflix', site: 'netflix.com', stream: true },
+  // [Ember, 8 Dec 2026] The streaming services, for Sir's "real domain or not". Each
+  // address was asked directly on 8 Dec 2026 and answered as that service (Crunchyroll's
+  // answered with a bot check; funimation.com forwards to it). Tokens are the whole
+  // address name, never a common word: "peacock", "pluto", "plex" and "max" belong to
+  // many honest sites, so those four are known by their exact address only.
+  { name: 'Crunchyroll', token: 'crunchyroll', site: 'crunchyroll.com', stream: true },
+  { name: 'Funimation', token: 'funimation', site: 'funimation.com', stream: true },
+  { name: 'Disney+', token: 'disneyplus', site: 'disneyplus.com', stream: true },
+  { name: 'Prime Video', token: 'primevideo', site: 'primevideo.com', stream: true },
+  { name: 'Hulu', token: 'hulu', site: 'hulu.com', stream: true },
+  { name: 'HBO Max', token: 'hbomax', site: 'hbomax.com', stream: true },
+  { name: 'HIDIVE', token: 'hidive', site: 'hidive.com', stream: true },
+  { name: 'Paramount+', token: 'paramountplus', site: 'paramountplus.com', stream: true },
+  { name: 'Peacock', token: 'peacocktv', site: 'peacocktv.com', stream: true },
+  { name: 'Tubi', token: 'tubitv', site: 'tubitv.com', stream: true },
+  { name: 'Pluto TV', token: 'plutotv', site: 'pluto.tv', stream: true },
+  { name: 'Plex', token: 'plextv', site: 'plex.tv', stream: true },
+  { name: 'YouTube', token: 'youtube', site: 'youtube.com', stream: true },
+  { name: 'Twitch', token: 'twitch', site: 'twitch.tv', stream: true },
+  { name: 'Vimeo', token: 'vimeo', site: 'vimeo.com', stream: true },
   { name: 'Spotify', token: 'spotify', site: 'spotify.com' },
   { name: 'Microsoft', token: 'microsoft', site: 'microsoft.com' },
   { name: 'Google', token: 'google', site: 'google.com' },
@@ -333,6 +356,67 @@ function ownedBy(brand: Brand, label: string, suffix: string): boolean {
 interface HostMatch {
   brand: Brand;
   how: 'name' | 'lookalike' | 'subdomain';
+}
+
+/** [Ember, 8 Dec 2026] The brand whose own address this is, if it is one Tripwire knows. */
+export function ownSite(host: string): Brand | null {
+  const { label, suffix } = splitHost(host.toLowerCase().replace(/^www\./, ''));
+  return BRANDS.find((b) => ownedBy(b, label, suffix)) ?? null;
+}
+
+/** Words a page puts after a service's name when it wants to be taken for it. */
+const CLAIM_TAIL =
+  /^(?:\s*[-|:–—]\s*|\s+)(?:official|watch|free|online|tv|hd|movies?|anime|site|stream(?:ing)?|sign in|log ?in)\b/i;
+
+/** [Ember, 8 Dec 2026] Sir's order: "real domain or not". On a streaming page, one of
+ *  three facts about the address: it is a known service's own; the page calls itself a
+ *  known service and the address is not that service's; or Tripwire does not know it.
+ *  The page claims a name only in its title, its first heading or its logo: a review
+ *  that mentions Netflix does not. */
+export function streamAddress(doc: Document, host: string): SafetyNote | null {
+  const h = host.toLowerCase().replace(/^www\./, '');
+  const own = ownSite(h);
+  if (own?.stream)
+    return {
+      id: 'site-real',
+      level: 'ok',
+      title: `This is ${own.name}'s own address`,
+      line: `${own.site} belongs to ${own.name}.`,
+      els: [],
+    };
+  const logo = doc.querySelector(
+    'header img[alt], [class*="logo" i] img[alt], img[class*="logo" i][alt]',
+  );
+  const places: [string, Element | null][] = [
+    [doc.title, null],
+    [doc.querySelector('h1')?.textContent ?? '', doc.querySelector('h1')],
+    [logo?.getAttribute('alt') ?? '', logo],
+  ];
+  for (const brand of BRANDS.filter((b) => b.stream && b !== own)) {
+    for (const [words, el] of places) {
+      const said = words.replace(/\s+/g, ' ').trim();
+      if (!said.toLowerCase().startsWith(brand.name.toLowerCase())) continue;
+      const rest = said.slice(brand.name.length);
+      if (rest !== '' && !CLAIM_TAIL.test(rest)) continue;
+      return {
+        id: 'site-brand-claim',
+        level: 'warning',
+        title: `Says it is ${brand.name}, but this is not ${brand.site}`,
+        line: `Do not sign in or pay here. The real address is ${brand.site}.`,
+        els: el ? [el] : [],
+      };
+    }
+  }
+  // An address that borrows a name already carries its own warning; a page on this
+  // computer has no address to know.
+  if (own || isLocalHost(h) || borrowedBrand(h)) return null;
+  return {
+    id: 'site-unknown',
+    level: 'info',
+    title: 'Tripwire does not know this service',
+    line: `It is not one of the ${String(BRANDS.filter((b) => b.stream).length)} services Tripwire can recognise by address. That alone says nothing against it.`,
+    els: [],
+  };
 }
 
 /** The brand this address borrows or imitates, if any. */

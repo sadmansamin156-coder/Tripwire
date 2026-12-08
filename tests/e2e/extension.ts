@@ -74,7 +74,7 @@ export const expect = test.expect;
  *  tests never reach Google, Meta or Hotjar. */
 export async function stubTrackers(context: BrowserContext): Promise<void> {
   await context.route(
-    /^https:\/\/(www\.googletagmanager\.com|connect\.facebook\.net|static\.hotjar\.com|analytics\.tiktok\.com|www\.facebook\.com\/tr|www\.google-analytics\.com)/,
+    /^https:\/\/(www\.googletagmanager\.com|connect\.facebook\.net|static\.hotjar\.com|analytics\.tiktok\.com|www\.facebook\.com\/tr|www\.google-analytics\.com|cdn\.popads\.net|a\.adsterra\.com)/,
     (route) =>
       route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* stub */' }),
   );

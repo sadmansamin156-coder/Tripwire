@@ -194,9 +194,10 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender) => {
   const count = message.result.findings.length;
   const band = message.result.trustBand;
 
-  // [Ember] Brief §6.7: red for Manipulative, amber for Some pressure, and no badge
-  // at all for Straightforward.
-  const show = count > 0 && band !== 'straightforward';
+  // [Ember] Brief §6.7: red for Manipulative, amber otherwise, no badge with nothing found.
+  // [Ember, 8 Dec 2026] The score is now the average of every area, so a page with three
+  // tricks can still read "Mostly clear"; the badge counts what was found whatever the band.
+  const show = count > 0;
   void chrome.action.setBadgeText({ tabId, text: show ? String(count) : '' });
   if (show) {
     void chrome.action.setBadgeBackgroundColor({

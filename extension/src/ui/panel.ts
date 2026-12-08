@@ -47,18 +47,22 @@ const TICKS = Array.from({ length: 40 }, (_, i) => {
 
 export const BAND_LABEL: Record<TrustBand, string> = {
   // [Ember, 6 Dec 2026] The top band with something found; see bandLabel().
-  straightforward: 'Low pressure',
-  some_pressure: 'Some pressure',
+  // [Ember, 8 Dec 2026] The score is the average of every area, so the band no longer
+  // speaks of pressure alone.
+  straightforward: 'Mostly clear',
+  some_pressure: 'Some concerns',
   // [Ember, 1 Dec 2026] The band describes the page, not the company's intent.
-  manipulative: 'Heavy pressure',
+  manipulative: 'Serious concerns',
 };
 
 /** [Ember, 6 Dec 2026] The band as the dial words it. The top band reads "No pressure
  *  tricks" only when that is true (a score of 100 and nothing found); with a finding
- *  on the page and a score of 80 to 99 it reads "Low pressure". */
+ *  on the page and a score of 80 to 99 it reads "Mostly clear". */
 export function bandLabel(band: TrustBand, score: number, findings: number): string {
+  // [Ember, 8 Dec 2026] The score is the average of every area now, so 100 says more
+  // than "no pressure tricks": every area Tripwire checked is clear.
   return band === 'straightforward' && score === 100 && findings === 0
-    ? 'No pressure tricks'
+    ? 'All clear'
     : BAND_LABEL[band];
 }
 
@@ -114,7 +118,7 @@ export interface PanelView {
    *  never change the score, so they sit in their own section below the findings. */
   deals?: DealView[];
   /** [Ember, 1 Dec 2026] Trackers the page loaded, and whether any loaded while a
-   *  cookie banner still waited for an answer. Never scored. */
+   *  cookie banner still waited for an answer. */
   trackers?: Tracker[];
   beforeConsent?: boolean;
   /** [Ember, 1 Dec 2026] What loaded after the shopper pressed Reject, once they have. */
@@ -132,8 +136,12 @@ export interface PanelView {
   /** [Ember, 1 Dec 2026] Analytics: findings a proof measured, the points each
    *  finding took off the score, the cap's share, and the page's star breakdown. */
   measured?: number;
-  parts?: { id: string; points: number }[];
-  capped?: number;
+  /** [Ember, 8 Dec 2026] The findings a proof measured; the rest are a judgement. */
+  measuredIds?: string[];
+  /** [Ember, 8 Dec 2026] Each area's score out of 100; the Trust Score is their average.
+   *  `held`: what a warning's hold at 79 took off that average. */
+  areas?: { key: string; label: string; state?: string; score: number }[];
+  held?: number;
   stars?: StarData | null;
   /** [Ember, 1 Dec 2026] The countdown check, the price journey and the site's history. */
   timers?: TimerView[];
@@ -151,6 +159,8 @@ export interface PanelView {
   verdict?: string;
   /** [Ember, 8 Dec 2026] What to check before paying; empty when there is nothing. */
   beforeBuy?: Point[];
+  /** [Ember, 8 Dec 2026] A streaming page: the list is headed "Before you watch". */
+  watching?: boolean;
   /** [Ember, 8 Dec 2026] On a page of several products: the cheapest, the dearest, the
    *  best and lowest rated, and the shop's sort control, each one press away. */
   find?: Point[];
@@ -387,6 +397,11 @@ ${REPORT_CSS}
 .title { flex: 1; min-width: 0; font-size: var(--tw-size-body); font-weight: 600; }
 .conf { flex: none; font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); }
 .expl { font-size: var(--tw-size-body); color: var(--tw-label-2); }
+/* [Ember, 8 Dec 2026] Proof apart from judgement, on every finding: what Tripwire
+   measured wears a ruled frame in the instrument's own bone; what Granite (or the
+   device's own rules) judged is said in plain grey, with no frame. */
+.src { flex: none; font: 500 10px/14px var(--tw-mono); letter-spacing: 0.02em; color: var(--tw-label-2); }
+.src[data-src='measured'] { padding: 0 var(--tw-s2); border-radius: 4px; color: var(--tw-accent); box-shadow: inset 0 0 0 0.5px var(--tw-accent); }
 /* [Ember, 6 Dec 2026] What a proof measured, in sight under the explanation. */
 .note { margin-top: var(--tw-s1); font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
 .note:empty { display: none; }
@@ -920,6 +935,12 @@ ${REPORT_CSS}
 }
 .ring[data-band]::before { opacity: 1; }
 .ring .ticks { stroke: rgba(235, 235, 245, 0.18); }
+/* [Ember, 8 Dec 2026] Each area's own score, marked on the dial's scale: the arc ends
+   at their average. Bone when the area is clear; the reading's colour when it is not. */
+.ring .marks line { stroke: var(--tw-accent); stroke-width: 1.75; stroke-linecap: round; transition: opacity var(--tw-dur) var(--tw-ease-out); }
+.ring .marks line[data-state='note'] { stroke: var(--tw-amber); }
+.ring .marks line[data-state='warning'] { stroke: var(--tw-red); }
+.ring.waiting .marks line { opacity: 0; }
 .ring svg { overflow: visible; }
 .ring[data-band] .arc { filter: drop-shadow(0 0 4px var(--glow)); }
 
@@ -1023,6 +1044,7 @@ const PANEL_HTML = `
     <div class="ring waiting" role="img">
       <svg viewBox="0 0 104 104" width="104" height="104" aria-hidden="true">
         <path class="ticks" d="${TICKS}" fill="none" stroke-width="1" stroke-linecap="round"/>
+        <g class="marks"></g>
         <circle class="track" cx="52" cy="52" r="${String(RING_R)}" fill="none" stroke-width="3"/>
         <circle class="arc" cx="52" cy="52" r="${String(RING_R)}" fill="none" stroke-width="3"
           stroke-linecap="round" stroke-dasharray="${RING_C.toFixed(2)}" stroke-dashoffset="${RING_C.toFixed(2)}"/>
@@ -1124,7 +1146,7 @@ const PANEL_HTML = `
         'proof',
         'Proof',
         `
-        <h3 class="sect parts-h" id="tw-parts-h" hidden>Where the score went</h3>
+        <h3 class="sect parts-h" id="tw-parts-h" hidden>How the score is made</h3>
         <div class="card parts" role="group" aria-labelledby="tw-parts-h" hidden></div>
         <h3 class="sect tim-h" id="tw-tim-h" hidden>Countdown check</h3>
         <div class="group timers" role="group" aria-labelledby="tw-tim-h" hidden></div>
@@ -2060,7 +2082,7 @@ function setDigits(value: number | null, durationMs: number): void {
 }
 
 /** [Ember] The ring wears the final band's colour from the first frame of the count,
- *  so it never reads green while the label already says "Some pressure". */
+ *  so it never reads green while the label already says "Some concerns". */
 function setBand(score: number): void {
   refs?.ring.setAttribute(
     'data-band',
@@ -2094,8 +2116,15 @@ function countTo(target: number, durationMs: number): void {
   countRaf = requestAnimationFrame(tick);
 }
 
-function rowLabel(f: Finding, n: number, total: number): string {
-  return `Finding ${String(n)} of ${String(total)}: ${f.title}, ${CONFIDENCE_WORD[f.band].toLowerCase()} confidence. ${f.explanation}`;
+type Source = 'measured' | 'granite' | 'device';
+const SOURCE: Record<Source, { tag: string; said: string }> = {
+  measured: { tag: 'Measured', said: 'measured on the page' },
+  granite: { tag: 'Granite', said: 'judged by IBM Granite' },
+  device: { tag: 'On device', said: "judged by this device's own rules" },
+};
+
+function rowLabel(f: Finding, n: number, total: number, src: Source): string {
+  return `Finding ${String(n)} of ${String(total)}: ${f.title}, ${SOURCE[src].said}, ${CONFIDENCE_WORD[f.band].toLowerCase()} confidence. ${f.explanation}`;
 }
 
 function buildRow(f: Finding): HTMLButtonElement {
@@ -2106,7 +2135,7 @@ function buildRow(f: Finding): HTMLButtonElement {
   row.innerHTML =
     '<span class="num" aria-hidden="true"></span><span class="main"><span class="head">' +
     `<span class="icon" aria-hidden="true">${icons[f.pattern]}</span>` +
-    '<span class="title"></span><span class="conf"></span></span><span class="expl"></span><span class="note"></span></span>';
+    '<span class="title"></span><span class="src"></span><span class="conf"></span></span><span class="expl"></span><span class="note"></span></span>';
   row.addEventListener('click', () => callbacks?.activate(f.id));
   const on = (): void => {
     stage(f.id);
@@ -2123,7 +2152,10 @@ function buildRow(f: Finding): HTMLButtonElement {
   return row;
 }
 
-function fillRow(row: HTMLButtonElement, f: Finding, n: number, total: number): void {
+function fillRow(row: HTMLButtonElement, f: Finding, n: number, total: number, src: Source): void {
+  const tag = q(row, '.src');
+  tag.dataset.src = src;
+  tag.textContent = SOURCE[src].tag;
   q(row, '.num').textContent = String(n);
   q(row, '.title').textContent = f.title;
   const conf = q(row, '.conf');
@@ -2135,7 +2167,7 @@ function fillRow(row: HTMLButtonElement, f: Finding, n: number, total: number): 
   // [Ember, 6 Dec 2026] The measurement is in sight as well as in the tooltip.
   q(row, '.note').textContent = f.note ?? '';
   row.classList.toggle('over', n > SHOWN_ROWS && !showAll);
-  row.setAttribute('aria-label', rowLabel(f, n, total));
+  row.setAttribute('aria-label', rowLabel(f, n, total, src));
 }
 
 // ── The brief and "Show all" (Ember, 6 Dec 2026) ─────────────────────────────
@@ -2267,6 +2299,9 @@ export function showStay(seconds: number | null): void {
   const box = q(refs.panel, '.stay');
   const on = seconds !== null;
   if (on && !box.classList.contains('on')) {
+    // [Ember, 8 Dec 2026] As its capsule Tripwire cannot ask: it opens, quietly, so the
+    // question is seen and Stay can be pressed.
+    expand({ quiet: true });
     box.style.setProperty('--stay', `${String(seconds)}s`);
     q(box, '.stay-sr').textContent =
       `Still there? Tripwire closes in ${String(seconds)} seconds. Press Stay to keep it open.`;
@@ -2412,7 +2447,9 @@ function renderTrackers(trackers: Tracker[], beforeConsent: boolean): void {
       `<span class="icon" aria-hidden="true">${icons.tracker}</span>` +
       '<span class="main"><span class="head"><span class="title"></span></span><span class="expl"></span></span>';
     q(row, '.title').textContent = t.company;
-    q(row, '.expl').textContent = KIND_LINE[t.kind];
+    q(row, '.expl').textContent = t.forced
+      ? 'Opens adverts in new windows when you click'
+      : KIND_LINE[t.kind];
     row.title = t.host;
     refs.trackers.appendChild(row);
   }
@@ -3134,28 +3171,23 @@ function renderCharts(view: PanelView | null): void {
     r.partsHead.hidden = true;
     return;
   }
-  const parts = (view.parts ?? [])
-    .map((p) => ({ p, i: view.findings.findIndex((f) => f.id === p.id) }))
-    .filter(({ i }) => i >= 0);
+  // [Ember, 8 Dec 2026] One bar for each area; the score is their average.
+  const areas = view.areas ?? [];
   let partsHtml = '';
-  if (parts.length > 0) {
+  if (areas.length > 0) {
     partsHtml = barChart(
-      parts.map(({ p, i }) => {
-        const title = view.findings[i]?.title ?? '';
-        return {
-          label: `${String(i + 1)}. ${title}`,
-          value: p.points,
-          shown: `−${String(p.points)}`,
-          title: `Finding ${String(i + 1)}, ${title}: ${String(p.points)} points off the score`,
-        };
-      }),
-      'Points each finding took off the trust score',
+      areas.map((a) => ({
+        label: a.label,
+        value: a.score,
+        shown: String(a.score),
+        title: `${a.label}: ${String(a.score)} of 100`,
+      })),
+      'The score of each area, out of 100',
+      100,
     );
-    const cap =
-      (view.capped ?? 0) > 0
-        ? ` A high-confidence finding also holds it at 79 or below (−${String(view.capped)}).`
-        : '';
-    partsHtml += `<p class="ch-note">From 100, by type and how sure Tripwire is.${cap}</p>`;
+    const held =
+      (view.held ?? 0) > 0 ? ` A warning holds it at 79 or below (−${String(view.held)}).` : '';
+    partsHtml += `<p class="ch-note">The score is the average of ${areas.length === 1 ? 'this area' : `these ${String(areas.length)} areas`}.${held}</p>`;
   }
   setChart(r.parts, partsHtml);
   r.partsHead.hidden = partsHtml === '';
@@ -3244,7 +3276,13 @@ export function renderResults(view: PanelView): void {
       rows.set(f.id, row);
       fresh.push([f.id, row]);
     }
-    fillRow(row, f, i + 1, total);
+    fillRow(
+      row,
+      f,
+      i + 1,
+      total,
+      view.measuredIds?.includes(f.id) ? 'measured' : view.offline ? 'device' : 'granite',
+    );
   });
   orderRows(order);
 
@@ -3284,6 +3322,7 @@ export function renderResults(view: PanelView): void {
   renderCharts(view);
   const brief = view.brief ?? [];
   renderBrief(brief, animate);
+  q(r.todo, '.sect').textContent = view.watching ? 'Before you watch' : 'Before you buy';
   renderTodo(view.waiting ? [] : (view.beforeBuy ?? []));
   renderTodo(view.find ?? [], 'find');
   syncSections(view, brief);
@@ -3338,7 +3377,30 @@ export function renderResults(view: PanelView): void {
   }
   // The scan has settled: the ring pulses once as the count lands (rule 1).
   if (animate && !view.waiting) later(() => pulse(r.ring), countMs);
-  r.ring.setAttribute('aria-label', `Trust score ${String(view.trustScore)} of 100`);
+  // [Ember, 8 Dec 2026] One mark on the scale for each area, at its own score.
+  const SVG = 'http://www.w3.org/2000/svg';
+  q(r.ring, '.marks').replaceChildren(
+    ...(view.waiting ? [] : (view.areas ?? [])).map((a) => {
+      const t = (a.score / 100) * 2 * Math.PI;
+      const line = document.createElementNS(SVG, 'line');
+      line.dataset.state = a.state ?? 'clear';
+      for (const [k, rad] of [
+        ['1', 40],
+        ['2', 46.5],
+      ] as const) {
+        line.setAttribute(`x${k}`, (52 + rad * Math.cos(t)).toFixed(2));
+        line.setAttribute(`y${k}`, (52 + rad * Math.sin(t)).toFixed(2));
+      }
+      const title = document.createElementNS(SVG, 'title');
+      title.textContent = `${a.label}: ${String(a.score)}`;
+      line.appendChild(title);
+      return line;
+    }),
+  );
+  r.ring.setAttribute(
+    'aria-label',
+    `Trust score ${String(view.trustScore)} of 100, the average of ${(view.areas ?? []).map((a) => `${a.label} ${String(a.score)}`).join(', ')}`,
+  );
   swapText(r.band, bandLabel(view.trustBand, view.trustScore, total), animate);
   let summary: string;
   if (view.pending > 0) {

@@ -10,12 +10,23 @@ import {
   checkPage,
   isLocalHost,
   looksLikeShop,
+  streamAddress,
+  ownSite,
   sortNotes,
   splitHost,
   type SafetyNote,
 } from './detect/siteCheck.js';
 import { checkPayment } from './detect/payment.js';
+import { findTrackers } from './detect/trackers.js';
 import { findNotices } from './detect/notices.js';
+import {
+  linkNotes,
+  looksLikeStream,
+  streamCost,
+  streamFrauds,
+  streamNote,
+  type StreamCost,
+} from './detect/stream.js';
 import type { ExtensionMessage } from './types.js';
 
 export type SafetyKind = 'site' | 'pay' | 'price';
@@ -29,6 +40,9 @@ export interface Safety {
   /** The year the page says the business began, for the domain-age check. */
   since: number | null;
   isShop: boolean;
+  /** [Ember, 8 Dec 2026] A page there to be watched: its player (null on a catalogue)
+   *  and what it asks of the visitor. Null on any other page, or with the check off. */
+  stream: { player: Element | null; cost: StreamCost } | null;
 }
 
 export function kindOf(id: string): SafetyKind {
@@ -53,6 +67,36 @@ export function checkSafety(
   const isShop = looksLikeShop(doc, where.href);
   const notes: SafetyNote[] = [];
   let since: number | null = null;
+  // [Ember, 8 Dec 2026] A shop is never a streaming page: a watch shop with a product
+  // video has both the word and the player.
+  // Live test: Netflix's and Disney+'s front pages have no player and few links, and
+  // went unrecognised. A known service's own address is a streaming page whatever it shows.
+  const found =
+    off.has('stream') || isShop
+      ? null
+      : (looksLikeStream(doc, where.href) ??
+        (ownSite(where.host)?.stream ? { player: null } : null));
+  let stream: Safety['stream'] = null;
+  if (found) {
+    const { cost, price } = streamCost(doc, found.player !== null);
+    stream = { player: found.player, cost };
+    const note = streamNote(cost, price);
+    if (note) notes.push(note);
+    const address = streamAddress(doc, where.host);
+    if (address) notes.push(address);
+    notes.push(...streamFrauds(doc, cost), ...linkNotes(doc, found.player, where.host));
+    // Adverts that open from script alone cannot be seen before the click. What can be
+    // seen is that the page loads a service whose business is opening them.
+    const forced = findTrackers(addresses, where.host).filter((t) => t.forced);
+    if (forced.length > 0)
+      notes.push({
+        id: 'site-popunder',
+        level: 'caution',
+        title: `Adverts here can open by themselves: ${forced.map((t) => t.company).join(', ')}`,
+        line: 'This page loads an advert service that opens new windows on a click. Close them; do not install or allow anything they ask.',
+        els: [],
+      });
+  }
   if (!off.has('site')) {
     notes.push(...checkAddress(where.host, where.protocol));
     const page = checkPage(doc, where.host, where.href, new Date(now).getFullYear());
@@ -67,7 +111,7 @@ export function checkSafety(
   // An unencrypted page with card boxes says so once, as the payment warning.
   const ids = new Set(notes.map((n) => n.id));
   const deduped = ids.has('pay-http') ? notes.filter((n) => n.id !== 'site-http') : notes;
-  return { notes: withKinds(deduped), since, isShop };
+  return { notes: withKinds(deduped), since, isShop, stream };
 }
 
 export interface LookupLink {

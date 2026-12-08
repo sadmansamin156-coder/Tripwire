@@ -71,7 +71,8 @@ import { isShown } from './visibility.js';
 import { checksOffFrom } from './settings.js';
 import { stayMs, watchPresence, type Presence } from './presence.js';
 import { readShelf, shelfPicks, type Shelf } from './detect/shelf.js';
-import { merge, scoreParts } from './merge.js';
+import { merge, trustBandFromScore } from './merge.js';
+import { detectClickLayer, detectFakeControls } from './detect/stream.js';
 import {
   liftHighlight,
   onMarkerHover,
@@ -103,6 +104,9 @@ import {
   unmountPanel,
 } from './ui/panel.js';
 import {
+  areaScores,
+  averageScore,
+  type Area,
   beforeYouBuy,
   buildBrief,
   type Point,
@@ -123,6 +127,9 @@ declare global {
 }
 
 interface Scan {
+  /** [Ember, 8 Dec 2026] Each area's score and what the hold took off: see `rescore`. */
+  areas?: Area[];
+  held?: number;
   candidates: Candidate[];
   /** [Ember, 8 Dec 2026] The shop's policy links, and the products a listing shows. */
   policy: Partial<Record<DeliveryPart, Element>>;
@@ -130,7 +137,7 @@ interface Scan {
   /** [Ember, 30 Nov 2026] Offers on the page and what each really costs. */
   deals: Deal[];
   /** [Ember, 1 Dec 2026] Trackers the page has loaded, and whether any loaded while
-   *  a cookie banner was still waiting for an answer. Never scored. */
+   *  a cookie banner was still waiting for an answer. */
   trackers: Tracker[];
   beforeConsent: boolean;
   /** [Ember, 1 Dec 2026] What loaded after the shopper pressed Reject (null until they
@@ -149,6 +156,8 @@ interface Scan {
   since: number | null;
   /** [Ember, 6 Dec 2026] The page is a shop: the brief then answers on Price. */
   isShop: boolean;
+  /** [Ember, 8 Dec 2026] The page is there to be watched: the list reads "Before you watch". */
+  stream: { cost: 'paid' | 'free' | 'unknown' } | null;
   /** [Ember, 6 Dec 2026] Granite's verdict sentence and the facts it was written from
    *  (null until it answers): shown only while the brief still says the same. */
   verdict: { text: string; facts: string } | null;
@@ -356,6 +365,8 @@ interface Detected {
   lookups: LookupLink[];
   since: number | null;
   isShop: boolean;
+  /** [Ember, 8 Dec 2026] A page there to be watched, and what it asks to watch. */
+  stream: { cost: 'paid' | 'free' | 'unknown' } | null;
   delivery: DeliveryFacts | null;
   policy: Partial<Record<DeliveryPart, Element>>;
   shelf: Shelf | null;
@@ -364,6 +375,12 @@ interface Detected {
 function detect(): Detected {
   // [Ember, 30 Nov 2026] Only what is on screen now: closed dialogs and parked
   // widgets were turning one site's spare "Cancel" buttons into seven findings.
+  // [Ember, 8 Dec 2026] The site check runs first now: it knows a streaming page and
+  // its player, which the streaming tricks below are measured against.
+  const addresses = addressesOnPage(document);
+  // [Ember, 1 Dec 2026] The site and payment check: the address and the page.
+  const where = { host: location.hostname, protocol: location.protocol, href: location.href };
+  const safe = checkSafety(document, where, addresses, checksOff);
   const raw = [
     ...detectFakeUrgency(document),
     ...detectFalseScarcity(document),
@@ -379,6 +396,10 @@ function detect(): Detected {
     ...detectDisguisedAds(document),
     ...detectNagWall(document),
     ...detectCartAddons(document),
+    ...(safe.stream?.player
+      ? detectClickLayer(document, safe.stream.player, location.hostname)
+      : []),
+    ...(safe.stream ? detectFakeControls(document, safe.stream.player, location.hostname) : []),
   ];
   const offers = findDeals(document);
   raw.push(...offers.catches);
@@ -388,17 +409,13 @@ function detect(): Detected {
   const deals = checksOff.has('deals') ? [] : offers.deals.filter((d) => isShown(d.el));
   // [Ember, 1 Dec 2026] Trackers come from what the page already loaded; tag
   // managers alone do not count towards "before you answered".
-  const addresses = addressesOnPage(document);
   const trackers = checksOff.has('trackers') ? [] : findTrackers(addresses, location.hostname);
   const banners = checksOff.has('trackers') ? [] : pendingBanners(document, isShown);
   const beforeConsent = trackers.some((t) => t.kind !== 'tags') && banners.length > 0;
-  // [Ember, 1 Dec 2026] Reviews: measured facts only, never scored.
+  // [Ember, 1 Dec 2026] Reviews: measured facts only.
   const reviews = checksOff.has('reviews')
     ? { notes: [], source: null, count: 0 }
     : checkReviews(document, isShown, addresses);
-  // [Ember, 1 Dec 2026] The site and payment check: the address and the page.
-  const where = { host: location.hostname, protocol: location.protocol, href: location.href };
-  const safe = checkSafety(document, where, addresses, checksOff);
   const safety = safe.notes.filter((n) => n.els.length === 0 || n.els.some((el) => isShown(el)));
   const lookups =
     checksOff.has('site') || (!safe.isShop && safety.length === 0)
@@ -415,6 +432,7 @@ function detect(): Detected {
     lookups,
     since: safe.since,
     isShop: safe.isShop,
+    stream: safe.stream ? { cost: safe.stream.cost } : null,
     // [Ember, 6 Dec 2026] What a shop's page states on delivery and returns.
     delivery: safe.isShop && !checksOff.has('delivery') ? readDelivery(document, isShown) : null,
     // [Ember, 8 Dec 2026] So the buyer need not hunt: the shop's policy links, and on a
@@ -553,6 +571,7 @@ async function run(force: boolean): Promise<void> {
       lookups,
       since,
       isShop: found.isShop,
+      stream: found.stream,
       delivery: found.delivery,
       policy: found.policy,
       shelf: found.shelf,
@@ -585,10 +604,6 @@ async function run(force: boolean): Promise<void> {
     waiting = false;
     const result = merge(candidates, results, offline);
     // [Ember, 1 Dec 2026] The site's history: this check joins it (on this device only).
-    const site = checksOff.has('history')
-      ? null
-      : await recordVisit(location.hostname, location.pathname, result.trustScore);
-    if (!live()) return;
     current = {
       candidates,
       deals,
@@ -599,12 +614,13 @@ async function run(force: boolean): Promise<void> {
       result,
       timers,
       journey,
-      site,
+      site: null,
       // The domain's age may have arrived meanwhile: keep what is there now.
       safety: current.safety,
       lookups,
       since,
       isShop: found.isShop,
+      stream: found.stream,
       delivery: found.delivery,
       policy: found.policy,
       shelf: found.shelf,
@@ -613,6 +629,18 @@ async function run(force: boolean): Promise<void> {
       buyersState: !checksOff.has('reviews') && reviews.count >= 5 ? 'reading' : undefined,
       backend,
     };
+    // [Ember, 8 Dec 2026] The score is the average of every area, so it is worked out
+    // from the whole scan; the visit is recorded with that score.
+    rescore(current);
+    if (!checksOff.has('history')) {
+      const site = await recordVisit(
+        location.hostname,
+        location.pathname,
+        current.result.trustScore,
+      );
+      if (!live()) return;
+      current = { ...current, site };
+    }
     resultCache.set(url, current);
     render(true);
     // The verdict is written from the brief, and the buyers' reviews add to the brief:
@@ -649,6 +677,7 @@ function briefInput(scan: Scan, shown: Finding[]): BriefInput {
   );
   return {
     isShop: scan.isShop,
+    stream: scan.stream,
     findings: shown.map((f) => ({
       id: f.id,
       pattern: f.pattern,
@@ -689,9 +718,24 @@ function beforeBuyOf(scan: Scan, shown: Finding[]): Point[] {
   return beforeYouBuy(briefInput(scan, shown));
 }
 
+/** [Ember, 8 Dec 2026] Sir's order: the Trust Score is the average of every area the
+ *  brief shows. Worked out again whenever the scan gains something (Granite's answer,
+ *  the buyers' reviews, what loaded after Reject), so the dial, the badge and the report
+ *  always carry the same number. */
+function rescore(scan: Scan): void {
+  const all = scan.result.findings;
+  const shown = showLow ? all : all.filter((f) => RANK[f.band] >= FLOOR[sensitivity]);
+  scan.areas = areaScores(briefInput(scan, shown), all);
+  const { score, held } = averageScore(scan.areas, all);
+  scan.held = held;
+  scan.result = { ...scan.result, trustScore: score, trustBand: trustBandFromScore(score) };
+}
+
 /** Shows the current scan: the panel rows and the page highlights, numbered alike. */
 function render(animate: boolean): void {
   if (!current) return;
+  rescore(current);
+  if (badged !== null && badged !== current.result.trustScore) report(current.result);
   const all = current.result.findings;
   const shown = shownFindings();
   const motion = animate && !reducedMotion();
@@ -708,6 +752,7 @@ function render(animate: boolean): void {
   renderResults({
     brief,
     beforeBuy: beforeBuyOf(current, shown),
+    watching: current.stream !== null,
     find: current.shelf ? shelfPicks(current.shelf).map(({ id, text }) => ({ text, go: id })) : [],
     verdict: granite ?? localVerdict(brief),
     findings: shown,
@@ -737,7 +782,12 @@ function render(animate: boolean): void {
     canReport: hasReportable(reportInput(current, shown)),
     measured: shown.filter((f) => current?.candidates.find((c) => c.id === f.id)?.proof === true)
       .length,
-    ...scoreParts(shown, current.result.trustScore),
+    // [Ember, 8 Dec 2026] Which findings a proof measured: each row says so.
+    measuredIds: shown
+      .filter((f) => current?.candidates.find((c) => c.id === f.id)?.proof === true)
+      .map((f) => f.id),
+    areas: current.areas ?? [],
+    held: current.held ?? 0,
     stars: current.reviews.stars ?? null,
     timers: current.timers,
     journey: current.journey,
@@ -1023,8 +1073,6 @@ function startWatch(banners: Element[], token: number): void {
 // ── The evidence pack ────────────────────────────────────────────────────────
 
 function reportInput(scan: Scan, shown: Finding[]): Omit<ReportInput, 'host' | 'page' | 'when'> {
-  // [Ember, 1 Dec 2026] The figures and charts: points per finding, score and stars.
-  const { parts, capped } = scoreParts(shown, scan.result.trustScore);
   return {
     findings: shown.map((f) => {
       const c = scan.candidates.find((x) => x.id === f.id);
@@ -1034,7 +1082,6 @@ function reportInput(scan: Scan, shown: Finding[]): Omit<ReportInput, 'host' | '
         note: f.note,
         text: c?.text ?? '',
         proven: c?.proof === true,
-        points: parts.find((p) => p.id === f.id)?.points ?? 0,
       };
     }),
     trackers: scan.trackers,
@@ -1046,7 +1093,8 @@ function reportInput(scan: Scan, shown: Finding[]): Omit<ReportInput, 'host' | '
       .map((n) => `${n.title}. ${n.line}`),
     score: scan.result.trustScore,
     band: bandLabel(scan.result.trustBand, scan.result.trustScore, shown.length),
-    capped,
+    areas: scan.areas ?? [],
+    held: scan.held ?? 0,
     stars: scan.reviews.stars ?? null,
   };
 }
@@ -1298,8 +1346,12 @@ function flash(el: Element): void {
   );
 }
 
+/** The score the toolbar badge was last given; null until a scan has reported. */
+let badged: number | null = null;
+
 /** Tells the background worker the result, for the toolbar badge. */
 function report(result: ScanResult): void {
+  badged = result.trustScore;
   const shown = result.findings.filter((f) => f.band !== 'low');
   const msg: ExtensionMessage = {
     type: 'SCAN_RESULT',

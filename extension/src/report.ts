@@ -26,8 +26,6 @@ export interface ReportFinding {
   /** The page's own words, as shown. Kept on the device. */
   text: string;
   proven: boolean;
-  /** [Ember, 1 Dec 2026] Points this finding took off the trust score. */
-  points?: number | undefined;
 }
 
 export interface StarData {
@@ -53,8 +51,9 @@ export interface ReportInput {
   /** [Ember, 1 Dec 2026] For the figures and charts. */
   score?: number | null | undefined;
   band?: string | undefined;
-  /** Points held back by the high-confidence cap (the score may not pass 79). */
-  capped?: number | undefined;
+  /** [Ember, 8 Dec 2026] Each area's score, and what a warning's hold at 79 took off. */
+  areas?: { label: string; score: number }[] | undefined;
+  held?: number | undefined;
   stars?: StarData | null | undefined;
 }
 
@@ -249,25 +248,23 @@ export function reportBody(input: ReportInput, summary: string, byGranite: boole
       `<p class="rp-credit">${byGranite ? 'Written by IBM Granite from the measured facts only.' : 'Written on this device from the measured facts.'}</p></section>`,
   );
 
-  const scored = input.findings
-    .map((f, i) => ({ f, n: i + 1 }))
-    .filter(({ f }) => (f.points ?? 0) > 0);
-  if (typeof input.score === 'number' && scored.length > 0) {
+  // [Ember, 8 Dec 2026] One bar for each area; the score is their average.
+  const areas = input.areas ?? [];
+  if (typeof input.score === 'number' && areas.length > 0) {
     const chart = barChart(
-      scored.map(({ f, n }) => ({
-        label: `${String(n)}. ${f.title}`,
-        value: f.points ?? 0,
-        shown: `−${String(f.points ?? 0)}`,
-        title: `Finding ${String(n)}, ${f.title}: ${String(f.points ?? 0)} points off`,
+      areas.map((a) => ({
+        label: a.label,
+        value: a.score,
+        shown: String(a.score),
+        title: `${a.label}: ${String(a.score)} of 100`,
       })),
-      'Points each finding took off the trust score',
+      'The score of each area, out of 100',
+      100,
     );
-    const cap =
-      (input.capped ?? 0) > 0
-        ? ` A high-confidence finding also holds the score at 79 or below (−${String(input.capped)}).`
-        : '';
+    const held =
+      (input.held ?? 0) > 0 ? ` A warning holds it at 79 or below (−${String(input.held)}).` : '';
     parts.push(
-      `<section><h2>Where the score went</h2>${chart}<p class="ch-note">Starts at 100. Each finding takes off points by its type and how sure Tripwire is.${e(cap)}</p></section>`,
+      `<section><h2>How the score is made</h2>${chart}<p class="ch-note">Every area Tripwire checked has a score out of 100: clear 100, a note 75, a warning 40; Pressure and Price lose points for each trick, by its type and how sure Tripwire is. The Trust Score is the average.${e(held)}</p></section>`,
     );
   }
 

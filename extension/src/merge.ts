@@ -32,12 +32,22 @@ export const PATTERN_TITLES: Record<PatternId, string> = {
   disguised_ads: 'Hidden ad',
 };
 
+/** [Ember, 8 Dec 2026] The streaming check's two tricks: "Before you watch" knows them
+ *  by these titles. */
+export const STREAM_TITLES = {
+  layer: 'Invisible layer over the player',
+  control: 'A Play button that leads elsewhere',
+} as const;
+
 /** [Ember, 1 Dec 2026] A closer title when the evidence says which form the trick
  *  took: a pop-up with no way out is obstruction, but not "hard to cancel". */
 const EVIDENCE_TITLES: { test: RegExp; title: string }[] = [
   { test: /^no-close-control$/, title: 'No way out' },
   { test: /^switched-on$/, title: 'Switched on for you' },
   { test: /^cart-line-addon=/, title: 'Added for you' },
+  // [Ember, 8 Dec 2026] The streaming check's two tricks: named for what was measured.
+  { test: /click-layer/, title: STREAM_TITLES.layer },
+  { test: /fake-control=/, title: STREAM_TITLES.control },
 ];
 
 function titleFor(candidate: Candidate): string {
@@ -129,6 +139,14 @@ const PROVEN_EXPLANATIONS: { test: RegExp; text: string }[] = [
     text: 'This extra sits in your cart as its own line; check you meant to add it.',
   },
   {
+    test: /PROOF: click-layer/,
+    text: 'A see-through element lies over the player, so your click on the film goes to it instead.',
+  },
+  {
+    test: /PROOF: fake-control=/,
+    text: "It is worded like one of the player's controls, but it is a link to another site.",
+  },
+  {
     test: /PROOF: price-condition/,
     text: 'This price only applies under conditions tucked into the small print.',
   },
@@ -169,6 +187,9 @@ function wrongMechanism(candidate: Candidate, explanation: string): boolean {
   if (candidate.evidence.some((e) => e.startsWith('cart-line-addon=')))
     return TICK_CLAIM.test(explanation);
   if (candidate.evidence.includes('no-close-control')) return CANCEL_CLAIM.test(explanation);
+  // [Ember, 8 Dec 2026] Granite knows this pattern as a faintly labelled advert, which
+  // is another thing: what was measured here is said in the device's own sentence.
+  if (candidate.evidence.some((e) => /PROOF: (click-layer|fake-control=)/.test(e))) return true;
   return false;
 }
 
@@ -260,6 +281,15 @@ export function proofNote(evidence: string[]): string | undefined {
     if (m) notes.push(`Small print: ${m[1] ?? ''}`);
     m = /ad-label-faint — "([^"]+)" in (\d+)px at ([\d.]+):1/.exec(e);
     if (m) notes.push(`"${m[1] ?? ''}" label in ${m[2] ?? ''}px at ${m[3] ?? ''}:1 contrast`);
+    m = /click-layer — covers (\d+)% of the player, [^,]+, (links to (\S+)|takes the click)/.exec(
+      e,
+    );
+    if (m)
+      notes.push(
+        `Covers ${m[1] ?? ''}% of the player and is see-through; ${m[3] ? `your first click goes to ${m[3]}` : 'it takes your first click'}`,
+      );
+    m = /fake-control=(.+) → (\S+)$/.exec(e);
+    if (m) notes.push(`Says "${m[1] ?? ''}" and goes to ${m[2] ?? ''}`);
     m = /^overlay-covers=(\d+)%$/.exec(e);
     if (m) notes.push(`Covers ${m[1] ?? ''}% of the screen with no close button`);
   }
@@ -293,8 +323,12 @@ export function confidenceBand(confidence: number): 'high' | 'medium' | 'low' {
   return 'low';
 }
 
-/** Trust Score formula from §5.2 */
-export function computeTrustScore(findings: Finding[]): number {
+/** Points off for tricks, by type and how sure (§5.2). [Ember, 8 Dec 2026] Since Sir's
+ *  order to average every area this is the score of one area (Pressure, or Price), from
+ *  the findings that belong to it; `brief.ts` takes the average. */
+export function computeTrustScore(
+  findings: Pick<Finding, 'pattern' | 'confidence' | 'band'>[],
+): number {
   // Count at most 2 findings per pattern
   const patternCounts = new Map<PatternId, number>();
   let penalty = 0;
@@ -309,41 +343,6 @@ export function computeTrustScore(findings: Finding[]): number {
   }
 
   return Math.max(0, Math.min(100, Math.round(100 - penalty)));
-}
-
-/** [Ember, 1 Dec 2026] Where the score went: the points each shown finding took off,
- *  by the same rules as computeTrustScore, rounded so they add up to what was lost.
- *  `capped` is set when a high-confidence finding held the score at 79 or below. */
-export function scoreParts(
-  findings: Finding[],
-  trustScore: number,
-): { parts: { id: string; points: number }[]; capped: number } {
-  const patternCounts = new Map<PatternId, number>();
-  const raw: { id: string; exact: number }[] = [];
-  for (const f of findings) {
-    if (f.band === 'low') continue;
-    const count = patternCounts.get(f.pattern) ?? 0;
-    if (count >= 2) continue;
-    patternCounts.set(f.pattern, count + 1);
-    raw.push({ id: f.id, exact: PATTERN_WEIGHTS[f.pattern] * f.confidence });
-  }
-  const lost = 100 - computeTrustScore(findings);
-  // Largest remainder: whole points that sum to exactly what was lost.
-  const floors = raw.map((r) => ({
-    id: r.id,
-    points: Math.floor(r.exact),
-    rest: r.exact - Math.floor(r.exact),
-  }));
-  let left = lost - floors.reduce((a, b) => a + b.points, 0);
-  for (const f of [...floors].sort((a, b) => b.rest - a.rest)) {
-    if (left <= 0) break;
-    f.points++;
-    left--;
-  }
-  return {
-    parts: floors.filter((f) => f.points > 0).map(({ id, points }) => ({ id, points })),
-    capped: Math.max(0, 100 - lost - trustScore),
-  };
 }
 
 export function trustBandFromScore(score: number): TrustBand {

@@ -104,3 +104,40 @@ describe('consentPending', () => {
     expect(consentPending(document, shown)).toBe(false);
   });
 });
+
+// [Ember, 8 Dec 2026] The advert services that open new windows on a click.
+describe('forced advert services', () => {
+  const HOSTS: [string, string][] = [
+    ['propellerads.com', 'PropellerAds'],
+    ['monetag.com', 'Monetag'],
+    ['adsterra.com', 'Adsterra'],
+    ['exoclick.com', 'ExoClick'],
+    ['popads.net', 'PopAds'],
+    ['popcash.net', 'PopCash'],
+    ['clickadu.com', 'Clickadu'],
+    ['adcash.com', 'Adcash'],
+    ['juicyads.com', 'JuicyAds'],
+    ['trafficstars.com', 'TrafficStars'],
+  ];
+
+  it('each host matches its company, on the host and under it, as forced', () => {
+    for (const [host, company] of HOSTS) {
+      for (const url of [`https://${host}/a.js`, `https://cdn.${host}/tag.min.js`])
+        expect(matchTracker(url), url).toMatchObject({ company, kind: 'ads', forced: true });
+    }
+  });
+
+  it('a look-alike host does not match', () => {
+    expect(matchTracker('https://notpopads.net.example.com/a.js')).toBeNull();
+    expect(matchTracker('https://mypopads.net/a.js')).toBeNull();
+  });
+
+  it('the tracker found carries the flag; an ordinary advert pixel does not', () => {
+    const found = findTrackers(
+      ['https://cdn.popads.net/pop.js', 'https://connect.facebook.net/en_US/fbevents.js'],
+      'kumo.example',
+    );
+    expect(found.find((t) => t.company === 'PopAds')?.forced).toBe(true);
+    expect(found.find((t) => t.company === 'Meta')?.forced).toBeUndefined();
+  });
+});

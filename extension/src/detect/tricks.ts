@@ -15,6 +15,7 @@ import { contrastRatio, effectiveBackground } from '../proof/asymmetry.js';
 import { pageKind } from '../proof/priceJourney.js';
 import { getContext, getDoc, getDocRoot, trimText } from './utils.js';
 import { moneyIn } from './pricing.js';
+import { buttonValue } from '../visibility.js';
 
 let counter = 0;
 const nextId = (): string => `k${String(++counter)}`;
@@ -138,9 +139,7 @@ export function detectForcedContinuity(root: Document | Element): Candidate[] {
       'button, input[type=submit], [role=button], a[class*="btn" i], a[class*="button" i]',
     ),
   )) {
-    const label = (btn instanceof HTMLInputElement ? btn.value : btn.textContent)
-      .replace(/\s+/g, ' ')
-      .trim();
+    const label = (buttonValue(btn) || btn.textContent).replace(/\s+/g, ' ').trim();
     if (!label || label.length > 40 || !NEUTRAL_BUTTON.test(label) || SAYS_PAYING.test(label))
       continue;
     // The form or block the button belongs to, small enough to be one offer.
@@ -278,11 +277,7 @@ export function detectNagWall(root: Document | Element): Candidate[] {
   // It is a pop-up: it holds something to act on.
   if (controls.length === 0) return [];
   const named = (c: Element): string =>
-    [
-      c instanceof HTMLInputElement ? c.value : c.textContent,
-      c.getAttribute('aria-label'),
-      c.getAttribute('title'),
-    ]
+    [buttonValue(c) || c.textContent, c.getAttribute('aria-label'), c.getAttribute('title')]
       .filter(Boolean)
       .join(' ')
       .replace(/\s+/g, ' ')
@@ -323,6 +318,15 @@ export function detectNagWall(root: Document | Element): Candidate[] {
 const ADDON =
   /\b(shipping protection|package protection|route (package )?protection|order protection|delivery (guarantee|protection)|purchase protection|shipping insurance|insurance|protection plan|extended warranty|accident protection|donation|donate|round(ed)? up|carbon (offset|neutral)|green shipping|priority (processing|handling)|gift wrap(ping)?|tip)\b/i;
 const REMOVE = /\b(remove|delete)\b|^[×✕✖xX]$/i;
+// [Ember, 8 Dec 2026] Sir's order: the small switch in a corner of the cart, already on,
+// that adds shipping protection to the bill. It is no checkbox, so nothing was "ticked".
+const SWITCHED_ON =
+  '[aria-pressed="true"], [aria-checked="true"], [data-state="on"], [data-state="checked"], [class~="on"], [class~="is-on"], [class~="active"], [class~="is-active"], [class~="checked"], [class~="enabled"]';
+/** Print a buyer is not meant to read: under 12 px. Layout only; null where there is none. */
+export function smallPrint(el: Element): string | null {
+  const px = parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).fontSize ?? '');
+  return px > 0 && px < 12 ? `print=${String(Math.round(px))}px` : null;
+}
 
 export function detectCartAddons(root: Document | Element): Candidate[] {
   const doc = getDoc(root);
@@ -330,17 +334,23 @@ export function detectCartAddons(root: Document | Element): Candidate[] {
   if (kind !== 'cart' && kind !== 'checkout') return [];
   const out: Candidate[] = [];
   const seen = new Set<Element>();
-  for (const line of Array.from(
-    getDocRoot(root).querySelectorAll(
-      'li, tr, [class*="line" i], [class*="item" i], [class*="row" i]',
+  // A cart line, or whatever small box holds a switch that is on: such a widget is
+  // often a bare <div> in a corner, with no "line" or "row" in its name.
+  const docRoot = getDocRoot(root);
+  const lines = [
+    ...docRoot.querySelectorAll('li, tr, [class*="line" i], [class*="item" i], [class*="row" i]'),
+    ...Array.from(docRoot.querySelectorAll(SWITCHED_ON), (el) => el.parentElement).filter(
+      (el): el is HTMLElement => el !== null,
     ),
-  )) {
+  ];
+  for (const line of lines) {
     const text = line.textContent.replace(/\s+/g, ' ').trim();
     if (text.length > 220 || text.length < 6) continue;
     const m = ADDON.exec(text);
     if (!m) continue;
     // A box to tick is the pre-ticked-box check's business.
     if (line.querySelector('input[type=checkbox], [role=checkbox], [role=switch]')) continue;
+    const switchedOn = line.matches(SWITCHED_ON) || line.querySelector(SWITCHED_ON) !== null;
     const money = moneyIn(text).filter((x) => x.value > 0);
     if (money.length === 0) continue;
     const hasRemove = Array.from(line.querySelectorAll('button, a, [role=button]')).some((b) =>
@@ -349,7 +359,7 @@ export function detectCartAddons(root: Document | Element): Candidate[] {
     const hasQty =
       line.querySelector('input[type=number], select, [class*="qty" i], [class*="quantity" i]') !==
       null;
-    if (!hasRemove && !hasQty) continue;
+    if (!hasRemove && !hasQty && !switchedOn) continue;
     if ([...seen].some((s) => s.contains(line) || line.contains(s))) continue;
     seen.add(line);
     const first = money[0];
@@ -361,6 +371,9 @@ export function detectCartAddons(root: Document | Element): Candidate[] {
       evidence: [
         `cart-line-addon=${m[1]?.toLowerCase() ?? ''}`,
         `price=${first ? `${first.symbol}${first.value.toFixed(2)}` : ''}`,
+        ...(first ? [`added-cost=${first.symbol}${first.value.toFixed(2)}`] : []),
+        ...(switchedOn ? ['switched-on'] : []),
+        ...[smallPrint(line)].filter((e): e is string => e !== null),
       ],
       proof: false,
       heuristicScore: 0.65,

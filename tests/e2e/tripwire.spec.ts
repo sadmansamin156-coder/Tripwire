@@ -515,7 +515,7 @@ test.describe('interaction', () => {
     await page.waitForTimeout(300);
     await pageIsClean(page);
     await clickToolbar(worker);
-    await expect(panel(page).live).toHaveText(/^Scan complete: 3 findings/, { timeout: 2000 });
+    await expect(panel(page).live).toHaveText(/^Scan complete: 4 findings/, { timeout: 2000 });
   });
 
   test('keyboard: focus moves into the panel, arrows walk the rows', async ({ page, worker }) => {
@@ -755,7 +755,7 @@ test.describe('motion rules', () => {
     await page.waitForTimeout(300);
     await clickToolbar(worker);
     const root = page.locator('tripwire-root');
-    await expect(panel(page).rows).toHaveCount(3, { timeout: 1000 });
+    await expect(panel(page).rows).toHaveCount(4, { timeout: 1000 });
     await expect(root.locator('.ph, .row.enter, .row.live')).toHaveCount(0);
     const final = await panel(page).numeral.textContent();
     await page.waitForTimeout(400);
@@ -888,14 +888,152 @@ test.describe('brief', () => {
     await waitForFinal(page);
     const p = panel(page);
     const ticked = p.rows.filter({ hasText: 'Pre-ticked box' }).first();
-    await expect(ticked.locator('.note')).toHaveText('Ticked before you touched it');
+    await expect(ticked.locator('.note')).toHaveText(
+      'Adds $6.99 to your order. Ticked before you touched it',
+    );
     await expect(ticked.locator('.note')).toBeVisible();
+    // [Ember, 8 Dec 2026] The switch in the corner of the summary, already on: found,
+    // measured, and the Price row no longer says the price is what it says.
+    const corner = p.root.locator('.row', { hasText: 'Switched on for you' });
+    await expect(corner.locator('.note')).toHaveText(
+      'Adds $2.98 to your order, in 10px print. Already switched on',
+    );
+    await expect(state(page, 'price')).toHaveAttribute('data-state', 'warning');
+    await expect(state(page, 'price').locator('.b-line')).toHaveText(
+      'Adds $6.99 to your order. Ticked before you touched it',
+    );
     await expect(state(page, 'pressure')).toHaveAttribute('data-state', 'warning');
     await expect(state(page, 'pressure').locator('.b-line')).toHaveText(
-      '3 tricks, 2 proven: Ticked before you touched it',
+      '4 tricks, 2 proven: Adds $6.99 to your order. Ticked before you touched it',
     );
     // A row with no proof shows no empty line.
     await expect(p.rows.filter({ hasText: 'Guilt-trip wording' }).locator('.note')).toBeHidden();
+  });
+
+  // [Ember, 8 Dec 2026] Sir's order: one click and Tripwire stays with the tab, page
+  // after page, until the cross is pressed or the tab is closed.
+  test('one click follows the tab: cart and checkout open by themselves; the cross ends it', async ({
+    page,
+    worker,
+  }) => {
+    const click = (): Promise<void> =>
+      worker.evaluate(async () => {
+        const tabs = await chrome.tabs.query({});
+        const tab = tabs[tabs.length - 1];
+        (chrome.action.onClicked as unknown as { dispatch: (t: unknown) => void }).dispatch(tab);
+      });
+    const following = (): Promise<number> =>
+      worker.evaluate(async () => {
+        const s = await chrome.storage.session.get('followTabs');
+        return Array.isArray(s.followTabs) ? s.followTabs.length : 0;
+      });
+    await page.goto(`${SHOP}/product.html`);
+    await click();
+    await waitForFinal(page);
+    expect(await following()).toBe(1);
+    // [Ember, 8 Dec 2026] Nothing about the site is on disk; this visit's readings are
+    // in the browser's memory, for the next page to be compared with.
+    const kept = (store: 'local' | 'session'): Promise<string[]> =>
+      worker.evaluate(
+        async (s) =>
+          Object.keys(await chrome.storage[s].get(null)).filter(
+            (k) => k.startsWith('tripwire_') || k === 'beamHosts',
+          ),
+        store,
+      );
+    expect(await kept('local')).toEqual([]);
+    expect((await kept('session')).some((k) => k.startsWith('tripwire_timers_'))).toBe(true);
+    // No second click: the next pages open the panel themselves.
+    await page.goto(`${SHOP}/cart.html`);
+    await waitForFinal(page);
+    await expect(panel(page).live).toHaveText(/^Scan complete: 4 findings/);
+    await page.goto(`${SHOP}/checkout.html`);
+    await waitForFinal(page);
+    await expect(state(page, 'price').locator('.b-line')).toHaveText(
+      'Advertised $49.00, now $68.36 at checkout',
+    );
+    // The cross puts it away for good: the next page is left alone.
+    await panel(page).close.click();
+    await expect.poll(following).toBe(0);
+    // Job done: the readings go with it, and still nothing is on disk.
+    await expect.poll(() => kept('session')).toEqual([]);
+    expect(await kept('local')).toEqual([]);
+    await page.goto(`${SHOP}/cart.html`);
+    await page.waitForTimeout(1500);
+    await expect(page.locator('tripwire-root')).toHaveCount(0);
+    // Followed again, then the tab is closed: nothing is left behind.
+    await click();
+    await waitForFinal(page);
+    expect(await following()).toBe(1);
+    const other = await page.context().newPage();
+    await page.close();
+    await expect.poll(following).toBe(0);
+    await other.close();
+  });
+
+  // [Ember, 8 Dec 2026] Sir's order: points to check before paying, on every page of the
+  // site; none where there is nothing to check.
+  test('before you buy: the cart and the checkout list what to check; a page with nothing to check does not', async ({
+    page,
+    worker,
+  }) => {
+    const todo = page.locator('tripwire-root .todo');
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(todo).toBeHidden();
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(todo.locator('h3')).toHaveText('Before you buy');
+    await expect(todo.locator('li')).toHaveText([
+      'Hold your card details for now: no returns, shipping, privacy, terms or contact page',
+      'Take off the extra you did not choose: it adds $6.99',
+      'Take off the extra you did not choose: it adds $2.98',
+      'Not stated on this page: a delivery date, the shipping cost. Find it before you pay',
+    ]);
+    await page.goto(`${SHOP}/checkout.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(todo.locator('li').nth(2)).toHaveText(
+      'Read this before you pay: "⚠ Service fee $4.95"',
+    );
+    await expect(
+      todo.locator('li').filter({ hasText: 'Check the total before you pay' }),
+    ).toHaveText('Check the total before you pay: advertised $49.00, now $68.36 at checkout');
+    await expect(todo.locator('li').filter({ hasText: 'This sale is final' })).toHaveCount(1);
+  });
+
+  // [Ember, 8 Dec 2026] Sir's order: the caution signs a buyer does not look for.
+  test('a caution the shop prints small is found, and one press leads to it', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await context.route(`${SHOP}/lamp.html`, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<title>Trail lamp</title><body style="font:16px system-ui;margin:40px"><h1>Trail lamp</h1><p>$38.00</p>
+          <p>A bright, light lamp for the hills, with a strap that does not slip.</p><button>Add to basket</button>
+          <div style="height:1400px"></div>
+          <p id="notice" style="font-size:10px;color:#999"><strong>Please note:</strong> clearance items are sold as-is and carry a 15% restocking fee.</p>
+          <footer><a href="/returns">Returns</a> <a href="/shipping">Shipping</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/contact">Contact</a></footer></body>`,
+      }),
+    );
+    await page.goto(`${SHOP}/lamp.html`);
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    await expect(state(page, 'site')).toHaveAttribute('data-state', 'note');
+    await expect(state(page, 'site').locator('.b-line')).toHaveText(
+      'The shop\'s notice: "Please note: clearance items are sold as-is and carry a 15% restocking fee."',
+    );
+    await openMore(page, 'site');
+    const note = page.locator('tripwire-root .safety .row', { hasText: "The shop's notice" });
+    await expect(note.locator('.conf')).toHaveText('Caution');
+    await expect(note.locator('.expl')).toContainText('Read it where it stands on the page');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await note.click();
+    await expect(page.locator('#notice')).toBeInViewport();
   });
 
   test('three findings show; "Show all" opens the same list in place', async ({ page, worker }) => {
@@ -1109,7 +1247,9 @@ for (const scheme of ['light', 'dark'] as const) {
         fs.mkdirSync(SCREENS, { recursive: true });
         await stubTrackers(context);
         // Checkout's drip-pricing proof needs the product page seen first.
-        if (name === 'checkout') {
+        // [Ember, 6 Dec 2026] The product page is the README's first picture: taken from
+        // its second scan, when the timer that restarted is proven.
+        if (name === 'checkout' || name === 'product') {
           await page.goto(`${SHOP}/product.html`);
           await clickToolbar(worker);
           await waitForFinal(page);
@@ -1165,9 +1305,11 @@ for (const scheme of ['light', 'dark'] as const) {
         await context.route(`${SHOP}/${site}.html`, (route) =>
           route.fulfill({
             contentType: 'text/html',
-            body: `<title>Checkout</title><body style="margin:0;background:${site}"><h1 style="color:${site === 'white' ? '#000' : '#fff'};font:600 28px system-ui;padding:40px">Checkout</h1><p style="color:gray;padding:0 40px">Service fee $4.95</p></body>`,
+            body: `<title>Checkout</title><body style="margin:0;background:${site}"><h1 style="color:${site === 'white' ? '#000' : '#fff'};font:600 28px system-ui;padding:40px">Checkout</h1><p style="color:gray;padding:0 40px">Service fee $4.95. Your order is sent within two working days.</p></body>`,
           }),
         );
+        // [Ember, 6 Dec 2026] The page holds a full sentence: under fifty characters is
+        // an empty page, which is not scored (Step 14).
         await page.goto(`${SHOP}/${site}.html`);
         await clickToolbar(worker);
         await waitForFinal(page);
@@ -1186,7 +1328,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto(`chrome-extension://${id}/options.html`);
       await expect(page.locator('#proxy')).toHaveValue('http://localhost:3001/classify');
       // [Ember, 30 Nov 2026] Every check starts on, and a switch is remembered.
-      await expect(page.locator('.switch.check[aria-checked="true"]')).toHaveCount(17);
+      // [Ember, 8 Dec 2026] All but one: remembering is off until the buyer turns it on.
+      await expect(page.locator('.switch.check[aria-checked="true"]')).toHaveCount(16);
+      await expect(page.locator('.switch.check[data-check="history"]')).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
       await page.screenshot({ path: `${SCREENS}/${scheme}-options.png` });
     });
   });
@@ -1426,6 +1573,8 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('price journey and site history across a purchase', async ({ page, worker }) => {
+      // [Ember, 8 Dec 2026] The site's history is kept only when the buyer asks for it.
+      await worker.evaluate(() => chrome.storage.local.set({ remember: true }));
       for (const step of ['product', 'cart', 'checkout']) {
         await page.goto(`${SHOP}/${step}.html`);
         await clickToolbar(worker);
@@ -1737,11 +1886,10 @@ test.describe('protection', () => {
     await panel(page).close.click();
     await expect(page.locator('tripwire-root')).toHaveCount(0); // slid out
     await worker.evaluate(() =>
-      chrome.storage.local.set({
+      chrome.storage.session.set({
         'tripwire_age_nike-deals.shop': {
           created: Date.now() - 20 * 86_400_000,
           firstSeen: Date.now() - 18 * 86_400_000,
-          at: Date.now(),
         },
       }),
     );
@@ -1754,6 +1902,7 @@ test.describe('protection', () => {
   });
 
   test('settings: the sites checked, searched and exported', async ({ page, worker, context }) => {
+    await worker.evaluate(() => chrome.storage.local.set({ remember: true }));
     await serveScam(context);
     await page.goto(`${SCAM}/checkout`);
     await clickToolbar(worker);
@@ -1776,6 +1925,8 @@ test.describe('protection', () => {
     expect(file.suggestedFilename()).toMatch(/^tripwire-sites-\d{4}-\d{2}-\d{2}\.json$/);
     const data = JSON.parse(readFileSync((await file.path()) ?? '', 'utf8')) as unknown;
     expect(JSON.stringify(data)).toContain('nike-deals.shop');
+    // [Ember, 8 Dec 2026] The press on Export has to spring back before it is measured.
+    await expect(page.locator('#hist-export')).toHaveCSS('transform', 'none');
     expect(await hitBox(page, null, '#hist-export')).toBeGreaterThanOrEqual(42);
     expect(await hitBox(page, null, '#domain-age')).toBeGreaterThanOrEqual(42);
   });
@@ -2084,6 +2235,7 @@ test.describe('settings in the panel', () => {
   });
 
   test('Forget empties what Tripwire remembers and says so', async ({ page, worker }) => {
+    await worker.evaluate(() => chrome.storage.local.set({ remember: true }));
     await page.goto(`${SHOP}/product.html`);
     await clickToolbar(worker);
     await waitForFinal(page);
@@ -2111,7 +2263,7 @@ test.describe('settings in the panel', () => {
     page,
     worker,
   }) => {
-    await worker.evaluate(() => chrome.storage.local.set({ checksOff: ['history'] }));
+    // [Ember, 8 Dec 2026] As installed: remembering is off until the buyer turns it on.
     await page.goto(`${SHOP}/clean.html`);
     await clickToolbar(worker);
     await waitForFinal(page);
@@ -2158,15 +2310,21 @@ test.describe('settings in the panel', () => {
     await clickToolbar(worker);
     await waitForFinal(page);
     const root = await openSettings(page);
-    const titles = ['Sent to Granite', 'Kept on this device', 'Never sent', 'Only when you ask'];
+    const titles = [
+      'Sent to Granite',
+      'Kept on this device',
+      'Never read, never sent',
+      'Only when you ask',
+      'What Tripwire uses',
+    ];
     // The panel adds one part the page does not need: how to bring Granite back.
     await expect(root.locator('.set-data-h')).toHaveText([...titles, 'If Granite is not running']);
-    const inPanel = (await root.locator('.set-data p').allTextContents()).slice(0, 4);
+    const inPanel = (await root.locator('.set-data p').allTextContents()).slice(0, 5);
     const id = new URL(worker.url()).host;
     await page.goto(`chrome-extension://${id}/options.html`);
     const cells = page.locator('section[aria-labelledby="privacy-h"] .cell');
     await expect(cells.locator('h3')).toHaveText([...titles, 'When it runs']);
-    expect((await cells.locator('p').allTextContents()).slice(0, 4)).toEqual(inPanel);
+    expect((await cells.locator('p').allTextContents()).slice(0, 5)).toEqual(inPanel);
   });
 });
 

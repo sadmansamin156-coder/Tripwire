@@ -15,6 +15,7 @@ import {
   type SafetyNote,
 } from './detect/siteCheck.js';
 import { checkPayment } from './detect/payment.js';
+import { findNotices } from './detect/notices.js';
 import type { ExtensionMessage } from './types.js';
 
 export type SafetyKind = 'site' | 'pay' | 'price';
@@ -57,6 +58,8 @@ export function checkSafety(
     const page = checkPage(doc, where.host, where.href, new Date(now).getFullYear());
     notes.push(...page.notes);
     since = page.since;
+    // [Ember, 8 Dec 2026] The shop's own caution notices, so the buyer is led to them.
+    if (isShop) notes.push(...findNotices(doc));
   }
   if (!off.has('payment')) {
     notes.push(...checkPayment(doc, where, addresses, isShop).notes);
@@ -113,14 +116,14 @@ function productPhoto(doc: Document): string | null {
   return best?.src ?? null;
 }
 
-const AGE_TTL = 7 * 86_400_000;
-
 const time = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 
 /** The public records as a note: when the address was registered and when the site was
  *  first seen on the web. Looked up when the buyer asked (the toolbar click), or on an
- *  automatic scan when the switch is on; once a week at most, the answer kept on this
- *  device. Null when not asked for, local, or unknown. */
+ *  automatic scan when the switch is on. [Ember, 8 Dec 2026] The answer is kept for this
+ *  browsing session only (the session store, in memory), so the registry is asked once
+ *  per site and nothing about it is written to disk. Null when not asked for, local,
+ *  or unknown. */
 export async function domainAgeNote(
   host: string,
   since: number | null,
@@ -132,15 +135,14 @@ export async function domainAgeNote(
   const domain = splitHost(h).domain;
   const key = `${AGE_PREFIX}${domain}`;
   try {
-    const stored = await chrome.storage.local.get(['domainAge', key]);
-    if (!asked && stored.domainAge !== true) return null;
+    if (!asked && (await chrome.storage.local.get('domainAge')).domainAge !== true) return null;
+    const stored = await chrome.storage.session.get(key);
     interface Dates {
       created?: unknown;
       firstSeen?: unknown;
-      at?: unknown;
     }
     let dates = stored[key] as Dates | undefined;
-    if (!dates || typeof dates.at !== 'number' || now - dates.at >= AGE_TTL) {
+    if (!dates) {
       // The worker answers the two dates, or "unknown" when nothing could be reached.
       const reply: unknown = await chrome.runtime.sendMessage({
         type: 'DOMAIN_AGE',
@@ -148,8 +150,8 @@ export async function domainAgeNote(
       } satisfies ExtensionMessage);
       if (typeof reply !== 'object' || reply === null) return null;
       dates = reply;
-      await chrome.storage.local.set({
-        [key]: { created: time(dates.created), firstSeen: time(dates.firstSeen), at: now },
+      await chrome.storage.session.set({
+        [key]: { created: time(dates.created), firstSeen: time(dates.firstSeen) },
       });
     }
     const past = (t: number | null): number | null => (t !== null && t <= now ? t : null);

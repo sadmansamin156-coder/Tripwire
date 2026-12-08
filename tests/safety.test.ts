@@ -1,5 +1,6 @@
 // [Ember, 1 Dec 2026] The site check, the payment check, the five new tricks, price
 // history, the domain-age lookup and their titles in the panel and report.
+import { detectSneaking } from '../extension/src/detect/sneaking.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { domainToASCII } from 'node:url';
 import {
@@ -362,9 +363,42 @@ describe('the new tricks', () => {
       <li class="line">Shipping protection $2.98 <button aria-label="Remove">×</button></li></ul>`;
     const found = detectCartAddons(document);
     expect(found).toHaveLength(1);
-    expect(found[0]?.evidence).toEqual(['cart-line-addon=shipping protection', 'price=$2.98']);
+    expect(found[0]?.evidence).toEqual([
+      'cart-line-addon=shipping protection',
+      'price=$2.98',
+      'added-cost=$2.98',
+    ]);
     window.history.replaceState({}, '', '/');
     expect(detectCartAddons(document)).toEqual([]);
+  });
+
+  // [Ember, 8 Dec 2026] Sir's order: the small switch in a corner of the cart, already on.
+  it('finds a paid extra that is already switched on, with no box and no Remove', () => {
+    window.history.replaceState({}, '', '/cart');
+    document.body.innerHTML = `<div class="summary"><div class="protect-corner">
+      <button class="toggle on" aria-label="Shipping protection"></button>
+      <span>Shipping protection</span> <span>$2.98</span></div>
+      <div class="total-row">Total $51.98</div></div>`;
+    const found = detectCartAddons(document);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.evidence).toEqual([
+      'cart-line-addon=shipping protection',
+      'price=$2.98',
+      'added-cost=$2.98',
+      'switched-on',
+    ]);
+    // Switched off, it is an offer, not a charge.
+    document.querySelector('.toggle')?.classList.remove('on');
+    expect(detectCartAddons(document)).toEqual([]);
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('a box ticked for you says what it adds; one with no price does not', () => {
+    document.body.innerHTML = `<label><input type="checkbox" checked> Add protection plan — $6.99</label>
+      <label><input type="checkbox" checked> Email me deals</label>`;
+    const [plan, email] = detectSneaking(document);
+    expect(plan?.evidence).toContain('added-cost=$6.99');
+    expect(email?.evidence.some((e) => e.startsWith('added-cost='))).toBe(false);
   });
 });
 
@@ -645,7 +679,7 @@ describe('domain age lookup', () => {
       const sendMessage = vi.fn(async () => reply);
       const set = vi.fn(async () => undefined);
       vi.stubGlobal('chrome', {
-        storage: { local: { get: async () => stored, set } },
+        storage: { local: { get: async () => stored }, session: { get: async () => stored, set } },
         runtime: { sendMessage },
       });
       return { sendMessage, set };
@@ -657,7 +691,7 @@ describe('domain age lookup', () => {
       const note = await domainAgeNote('www.example.shop', null, true, now);
       expect(note).toMatchObject({ kind: 'site', level: 'ok', title: 'Registered 16 years ago' });
       expect(sendMessage).toHaveBeenCalledWith({ type: 'DOMAIN_AGE', domain: 'example.shop' });
-      expect(set).toHaveBeenCalledWith({ [`${AGE_PREFIX}example.shop`]: { ...dates, at: now } });
+      expect(set).toHaveBeenCalledWith({ [`${AGE_PREFIX}example.shop`]: dates });
     });
 
     it('does not look up on an automatic scan with the switch off', async () => {
@@ -672,9 +706,9 @@ describe('domain age lookup', () => {
       expect(sendMessage).toHaveBeenCalledTimes(1);
     });
 
-    it('answers from the kept dates within the week, and from the archive alone', async () => {
+    it('answers from the dates kept this session, and from the archive alone', async () => {
       const kept = {
-        [`${AGE_PREFIX}example.shop`]: { created: null, firstSeen: dates.firstSeen, at: now - DAY },
+        [`${AGE_PREFIX}example.shop`]: { created: null, firstSeen: dates.firstSeen },
       };
       const { sendMessage } = stub(kept, 'unknown');
       expect((await domainAgeNote('example.shop', null, true, now))?.title).toBe(

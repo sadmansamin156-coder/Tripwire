@@ -61,6 +61,26 @@ describe('verdict – what Granite may say', () => {
       ).toBe(false);
   });
 
+  // [Ember, 6 Dec 2026] What live Granite wrote of the Demo Shop's product page.
+  it('refuses a sentence that condemns the site', () => {
+    expect(
+      isUsableVerdict(
+        "The timer read 14:59 after a reload, indicating it's not a real site. Check the price and delivery details carefully.",
+        [
+          'Pressure (warning): 3 tricks, 1 proven: Timer read 14:59 after a reload; a real one would read 14:30',
+        ],
+      ),
+    ).toBe(false);
+    expect(
+      isUsableVerdict(
+        'The timer read 14:59 after a reload; a real one would read 14:30. Take your time before buying.',
+        [
+          'Pressure (warning): 3 tricks, 1 proven: Timer read 14:59 after a reload; a real one would read 14:30',
+        ],
+      ),
+    ).toBe(true);
+  });
+
   it('refuses the facts read back, and any vouching for the site', () => {
     expect(
       isUsableVerdict(

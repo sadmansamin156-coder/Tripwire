@@ -53,6 +53,62 @@ chrome.permissions.onAdded.addListener(() => void syncAuto());
 chrome.runtime.onInstalled.addListener(() => void syncAuto());
 chrome.runtime.onStartup.addListener(() => void syncAuto());
 
+// [Ember, 8 Dec 2026] Sir's order: one scan and it stays put. A click makes Tripwire
+// follow that tab: on every page the tab loads afterwards (product, cart, checkout) the
+// panel opens and checks again, with no second click. It stops when the buyer presses
+// the cross, or the tab is closed. The list lives in the session store, so it outlives
+// the worker's naps and ends with the browser. Following needs leave to read the next
+// page: the click's own grant covers the same site; another site needs the "all sites"
+// permission from Settings, and without it Tripwire stops following there, quietly.
+const FOLLOW_KEY = 'followTabs';
+let followQueue: Promise<void> = Promise.resolve();
+
+async function followed(): Promise<number[]> {
+  const stored = await chrome.storage.session.get(FOLLOW_KEY);
+  const list: unknown = stored[FOLLOW_KEY];
+  return Array.isArray(list) ? list.filter((x): x is number => typeof x === 'number') : [];
+}
+
+function setFollow(tabId: number, on: boolean): Promise<void> {
+  followQueue = followQueue
+    .then(async () => {
+      const list = await followed();
+      const rest = list.filter((id) => id !== tabId);
+      await chrome.storage.session.set({ [FOLLOW_KEY]: on ? [...rest, tabId] : rest });
+      // [Ember, 8 Dec 2026] Job done, nothing kept: when the last followed tab ends, the
+      // readings of this browsing session (countdowns, prices, stock, records) go too.
+      if (!on && rest.length === 0 && list.length > 0) {
+        const all = Object.keys(await chrome.storage.session.get(null));
+        await chrome.storage.session.remove(
+          all.filter((k) => k.startsWith('tripwire_') || k === 'beamHosts'),
+        );
+      }
+    })
+    .catch(() => undefined);
+  return followQueue;
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => void setFollow(tabId, false));
+
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status !== 'complete') return;
+  void followQueue.then(followed).then(async (list) => {
+    if (!list.includes(tabId)) return;
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+      await chrome.tabs.sendMessage(tabId, { type: 'FOLLOW_OPEN' } satisfies ExtensionMessage);
+    } catch {
+      await setFollow(tabId, false); // no leave to read this page
+    }
+  });
+});
+
+chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender) => {
+  if (message.type === 'FOLLOW_STOP' && sender.tab?.id !== undefined)
+    void setFollow(sender.tab.id, false);
+  return false;
+});
+
 chrome.action.onClicked.addListener((tab) => {
   if (!tab.id) return;
   const tabId = tab.id;
@@ -63,7 +119,9 @@ chrome.action.onClicked.addListener((tab) => {
       target: { tabId },
       files: ['content.js'],
     })
-    .then(() => {
+    .then(async () => {
+      // Followed first, so a click that closes an open panel ends with it unfollowed.
+      await setFollow(tabId, true);
       // Toggle: send a scan request message to the content script
       void chrome.tabs.sendMessage(tabId, { type: 'SCAN_REQUEST' } satisfies ExtensionMessage);
     })

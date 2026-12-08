@@ -10,7 +10,9 @@ export const CHECK_GROUPS = ['Tricks', 'Prices', 'Site', 'Tracking', 'Memory'] a
 export type CheckGroup = (typeof CHECK_GROUPS)[number];
 
 /** Every check the buyer can switch off, with the label its switch carries. Stored as
- *  the list that is off (`checksOff`), so a check added later starts on for everyone. */
+ *  the list that is off (`checksOff`), so a check added later starts on for everyone.
+ *  [Ember, 8 Dec 2026] Sir's order: after a scan, nothing is kept. So remembering is the
+ *  one switch that starts off; it is on only when the buyer turned it on (`remember`). */
 export const CHECKS: { id: string; label: string; group: CheckGroup }[] = [
   { id: 'fake_urgency', label: 'Countdowns', group: 'Tricks' },
   { id: 'false_scarcity', label: 'Pressure tactics', group: 'Tricks' },
@@ -31,13 +33,25 @@ export const CHECKS: { id: string; label: string; group: CheckGroup }[] = [
   { id: 'history', label: 'Remember across visits', group: 'Memory' },
 ];
 
+/** The checks that are off, from what is stored. */
+export function checksOffFrom(stored: Record<string, unknown>): Set<string> {
+  const off = new Set(Array.isArray(stored.checksOff) ? stored.checksOff.map(String) : []);
+  off.delete('history');
+  if (stored.remember !== true) off.add('history');
+  return off;
+}
+
 export async function readChecksOff(): Promise<Set<string>> {
-  const stored = await chrome.storage.local.get('checksOff');
-  return new Set(Array.isArray(stored.checksOff) ? stored.checksOff.map(String) : []);
+  return checksOffFrom(await chrome.storage.local.get(['checksOff', 'remember']));
 }
 
 export async function setCheck(id: string, on: boolean): Promise<void> {
+  if (id === 'history') {
+    await chrome.storage.local.set({ remember: on });
+    return;
+  }
   const off = await readChecksOff();
+  off.delete('history');
   if (on) off.delete(id);
   else off.add(id);
   await chrome.storage.local.set({ checksOff: [...off] });

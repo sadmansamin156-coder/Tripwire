@@ -42,3 +42,11 @@ export function isShown(el: Element): boolean {
   }
   return false;
 }
+
+/** [Ember, 8 Dec 2026] Sir's order: nothing a buyer typed is read. An input's value is
+ *  taken only when the input is a button (its value is the button's words); a text,
+ *  email, password or card field answers with nothing. Every detector reads through
+ *  this, and a test keeps any other read of a field's value out of the code. */
+export function buttonValue(el: Element): string {
+  return el instanceof HTMLInputElement && /^(submit|button|reset)$/.test(el.type) ? el.value : '';
+}

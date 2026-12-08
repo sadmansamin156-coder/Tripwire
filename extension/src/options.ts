@@ -123,7 +123,7 @@ void load();
 void loadChecks();
 // The panel's Settings tab changes the same checks while this page is open.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && 'checksOff' in changes) void loadChecks();
+  if (area === 'local' && ('checksOff' in changes || 'remember' in changes)) void loadChecks();
 });
 
 // [Ember] The whole cell is the field's target, not only its 32px box (motion rule 8).

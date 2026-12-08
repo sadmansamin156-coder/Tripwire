@@ -4,6 +4,7 @@
 // image addresses in the markup); nothing is fetched and nothing leaves the device.
 // Trackers are reported in their own section and never change the Trust Score:
 // tracking is common and often lawful, so Tripwire states what loaded, not a verdict.
+import { buttonValue } from '../visibility.js';
 
 export type TrackerKind = 'replay' | 'ads' | 'analytics' | 'tags';
 
@@ -231,7 +232,7 @@ export function pendingBanners(doc: Document, shown: (el: Element) => boolean): 
 }
 
 export function buttonText(b: Element): string {
-  const value = b instanceof HTMLInputElement ? b.value : '';
+  const value = buttonValue(b);
   const words =
     value !== ''
       ? value

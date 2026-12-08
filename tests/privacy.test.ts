@@ -113,8 +113,8 @@ describe('where Granite ran', () => {
 });
 
 describe('the privacy wording', () => {
-  it('has four parts, each a full sentence, each with a heading', () => {
-    expect(PRIVACY_PARTS.map((p) => p.key)).toEqual(['sent', 'kept', 'never', 'optional']);
+  it('has five parts, each a full sentence, each with a heading', () => {
+    expect(PRIVACY_PARTS.map((p) => p.key)).toEqual(['sent', 'kept', 'never', 'optional', 'uses']);
     for (const part of PRIVACY_PARTS) expect(PRIVACY[part.key]).toMatch(/^[A-Z].+\.$/);
   });
 });

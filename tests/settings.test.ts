@@ -49,7 +49,7 @@ describe('settings', () => {
 
   it('keeps the list of checks that are off, so a new check starts on', async () => {
     const data = storage({});
-    expect([...(await readChecksOff())]).toEqual([]);
+    expect([...(await readChecksOff())]).toEqual(['history']);
     await setCheck('trackers', false);
     await setCheck('deals', false);
     expect(data.checksOff).toEqual(['trackers', 'deals']);
@@ -57,6 +57,19 @@ describe('settings', () => {
     await setCheck('trackers', true);
     expect(data.checksOff).toEqual(['deals']);
     expect((await readChecksOff()).has('deals')).toBe(true);
+  });
+
+  // [Ember, 8 Dec 2026] Sir's order: after a scan, nothing is kept unless the buyer asks.
+  it('remembering starts off, and is on only when the buyer turned it on', async () => {
+    const data = storage({ checksOff: ['history', 'deals'] });
+    expect((await readChecksOff()).has('history')).toBe(true);
+    await setCheck('history', true);
+    expect(data.remember).toBe(true);
+    expect([...(await readChecksOff())]).toEqual(['deals']);
+    await setCheck('trackers', false);
+    expect(data.checksOff).toEqual(['deals', 'trackers']);
+    await setCheck('history', false);
+    expect((await readChecksOff()).has('history')).toBe(true);
   });
 
   it('reads the finding preferences, old switch included', async () => {

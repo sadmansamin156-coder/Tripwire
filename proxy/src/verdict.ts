@@ -33,6 +33,10 @@ export function isUsableVerdict(text: string, facts: string[]): boolean {
   if (/\((clear|note|warning)\)|^\s*you:/i.test(text)) return false;
   if (/\b(safe|legitimate|trustworthy|reputable|genuine|good to go|nothing to worry)\b/i.test(text))
     return false;
+  // [Ember, 6 Dec 2026] Live, on the Demo Shop: "The timer read 14:59 after a reload,
+  // indicating it's not a real site." Nor may Tripwire condemn: it states what it measured.
+  if (/\b(not|isn't|aren't) (a |an )?real\b|\b(untrustworthy|unsafe|dishonest)\b/i.test(text))
+    return false;
   // A warning about the site itself must reach the reader as advice about their card.
   if (facts.some((f) => f.startsWith('Site (warning)')) && !/\bcard\b/i.test(text)) return false;
   return onlyKnownNumbers(text, facts);

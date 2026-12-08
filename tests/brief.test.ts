@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRICE_PATTERNS,
+  beforeYouBuy,
   buildBrief,
   calmSummary,
   type BriefInput,
@@ -275,6 +276,25 @@ describe('brief – Price', () => {
     ).toMatchObject({ state: 'note', line: 'Same price, $49.00, since 1 Dec' });
   });
 
+  // [Ember, 8 Dec 2026] An extra added for the buyer is a price matter, not only pressure.
+  it('warning: a paid extra that was added for you', () => {
+    const rows = brief({
+      findings: [
+        {
+          pattern: 'sneaking',
+          title: 'Switched on for you',
+          note: 'Adds $2.98 to your order, in 11px print. Already switched on',
+          proven: false,
+          cost: true,
+        },
+      ],
+    });
+    expect(rows.find((r) => r.key === 'price')).toMatchObject({
+      state: 'warning',
+      line: 'Adds $2.98 to your order, in 11px print. Already switched on',
+    });
+  });
+
   it('clear: the price is what it says', () => {
     expect(row({ isShop: true }, 'price')).toMatchObject({
       state: 'clear',
@@ -427,5 +447,138 @@ describe('brief – Delivery', () => {
     expect(
       row({ isShop: true, buyingPage: true, delivery: stated, off: ['delivery'] }, 'delivery'),
     ).toBeUndefined();
+  });
+});
+
+// [Ember, 8 Dec 2026] Sir's order: points to check before paying.
+describe('before you buy', () => {
+  const list = (over: Partial<BriefInput>): string[] =>
+    beforeYouBuy({ ...base, buyingPage: true, ...over });
+
+  it('says nothing when there is nothing to check', () => {
+    expect(
+      list({
+        delivery: {
+          arrives: 'Arrives 12 to 15 Dec',
+          shipping: 'Free shipping',
+          returns: 'Returns within 30 days',
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('names what the page leaves out, in one point', () => {
+    expect(list({ delivery: { arrives: null, shipping: 'Free shipping', returns: null } })).toEqual(
+      ['Not stated on this page: a delivery date, a returns policy. Find it before you pay'],
+    );
+    expect(list({ delivery: null })).toEqual([
+      'Not stated on this page: a delivery date, the shipping cost, a returns policy. Find it before you pay',
+    ]);
+    // The delivery check switched off: Tripwire did not look, so it does not say.
+    expect(list({ delivery: null, off: ['delivery'] })).toEqual([]);
+  });
+
+  it('off a buying page, says what was found but not what is left out', () => {
+    expect(list({ buyingPage: false, delivery: null })).toEqual([]);
+    expect(
+      list({
+        buyingPage: false,
+        delivery: null,
+        safety: [
+          {
+            level: 'caution',
+            kind: 'site',
+            title: 'Sold as is, with no warranty',
+            id: 'site-notice-as-is',
+          },
+        ],
+      }),
+    ).toEqual(['Read this before you pay: sold as is, with no warranty']);
+  });
+
+  it('puts the gravest first: the site, the extras, the fee, the notice, the final sale', () => {
+    expect(
+      list({
+        safety: [
+          {
+            level: 'warning',
+            kind: 'site',
+            title: 'No returns, shipping, privacy, terms or contact page',
+            id: 'site-pages',
+          },
+          {
+            level: 'caution',
+            kind: 'site',
+            title: 'Restocking fee of 15% on returns',
+            id: 'site-notice-restocking',
+          },
+        ],
+        findings: [
+          {
+            pattern: 'sneaking',
+            title: 'Pre-ticked box',
+            note: 'Adds $6.99 to your order. Ticked before you touched it',
+            proven: true,
+            cost: true,
+          },
+          {
+            pattern: 'hidden_costs',
+            title: 'Hidden fee',
+            note: 'Advertised $49.00, now $68.36 at checkout',
+            proven: true,
+          },
+        ],
+        delivery: {
+          arrives: 'Arrives 12 to 15 Dec',
+          shipping: 'Free shipping',
+          returns: 'No returns',
+        },
+      }),
+    ).toEqual([
+      'Hold your card details for now: no returns, shipping, privacy, terms or contact page',
+      'Take off the extra you did not choose: it adds $6.99',
+      'Check the total before you pay: advertised $49.00, now $68.36 at checkout',
+      'Read this before you pay: restocking fee of 15% on returns',
+      'This sale is final: it cannot be sent back',
+    ]);
+  });
+
+  it('never gives more than five points, and never the same one twice', () => {
+    const extra = {
+      pattern: 'sneaking' as const,
+      title: 'Pre-ticked box',
+      note: 'Adds $2.00 to your order',
+      proven: true,
+      cost: true,
+    };
+    const points = list({
+      findings: [extra, extra, extra, extra, extra, extra, extra],
+      delivery: null,
+    });
+    expect(points).toEqual([
+      'Take off the extra you did not choose: it adds $2.00',
+      'Not stated on this page: a delivery date, the shipping cost, a returns policy. Find it before you pay',
+    ]);
+    expect(points.length).toBeLessThanOrEqual(5);
+  });
+
+  it('a proven countdown: take the time you need', () => {
+    expect(
+      list({
+        findings: [
+          {
+            pattern: 'fake_urgency',
+            title: 'Countdown pressure',
+            note: 'Timer read 14:59 after a reload',
+            proven: true,
+          },
+        ],
+        delivery: {
+          arrives: 'Arrives tomorrow',
+          shipping: 'Free shipping',
+          returns: 'Returns within 30 days',
+        },
+      }),
+    ).toEqual(['The countdown is not real: take the time you need']);
   });
 });

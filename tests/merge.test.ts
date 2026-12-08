@@ -299,4 +299,20 @@ describe('proofNote', () => {
   it('says nothing without a measurement', () => {
     expect(proofNote(['urgency-text'])).toBeUndefined();
   });
+
+  // [Ember, 8 Dec 2026] A paid extra added for the buyer: what it adds, and how small.
+  it('states what an added extra costs, and the size of its print', () => {
+    expect(proofNote(['PROOF: defaultChecked=true', 'added-cost=$6.99'])).toBe(
+      'Ticked before you touched it. Adds $6.99 to your order',
+    );
+    expect(
+      proofNote([
+        'cart-line-addon=shipping protection',
+        'price=$2.98',
+        'added-cost=$2.98',
+        'switched-on',
+        'print=11px',
+      ]),
+    ).toBe('Adds $2.98 to your order, in 11px print. Already switched on');
+  });
 });

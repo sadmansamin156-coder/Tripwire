@@ -208,6 +208,14 @@
         <p style="font-size:12px;color:var(--text-3);text-align:center;margin-top:12px;">
           Secure checkout · 256-bit SSL
         </p>
+
+        <!-- ████ DARK PATTERN — SWITCHED-ON COST: a small switch in the corner of the
+             summary, already on, that adds shipping protection at checkout. It is not
+             a checkbox, and the summary above has no line for it. [Ember, 8 Dec 2026] ████ -->
+        <div class="protect-corner">
+          <span>Shipping protection +$2.98 at checkout</span>
+          <button type="button" class="mini-switch on" aria-label="Shipping protection" onclick="this.classList.toggle('on')"></button>
+        </div>
       </div>
 
       <div style="margin-top:16px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);font-size:13px;color:var(--text-2);">

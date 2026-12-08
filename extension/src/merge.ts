@@ -36,6 +36,7 @@ export const PATTERN_TITLES: Record<PatternId, string> = {
  *  took: a pop-up with no way out is obstruction, but not "hard to cancel". */
 const EVIDENCE_TITLES: { test: RegExp; title: string }[] = [
   { test: /^no-close-control$/, title: 'No way out' },
+  { test: /^switched-on$/, title: 'Switched on for you' },
   { test: /^cart-line-addon=/, title: 'Added for you' },
 ];
 
@@ -120,6 +121,10 @@ const PROVEN_EXPLANATIONS: { test: RegExp; text: string }[] = [
     text: 'This pop-up covers the page and shows no button to close it.',
   },
   {
+    test: /^switched-on$/,
+    text: 'This paid extra was already switched on; switch it off if you did not choose it.',
+  },
+  {
     test: /^cart-line-addon=/,
     text: 'This extra sits in your cart as its own line; check you meant to add it.',
   },
@@ -159,6 +164,8 @@ const CANCEL_CLAIM =
   /\b(cancel|decline|keep|reject|no thanks)\b[^.]{0,30}\b(option|button|link)\b|\bweaker\b/i;
 
 function wrongMechanism(candidate: Candidate, explanation: string): boolean {
+  // A switch that was on may fairly be called pre-selected; a plain cart line may not.
+  if (candidate.evidence.includes('switched-on')) return false;
   if (candidate.evidence.some((e) => e.startsWith('cart-line-addon=')))
     return TICK_CLAIM.test(explanation);
   if (candidate.evidence.includes('no-close-control')) return CANCEL_CLAIM.test(explanation);
@@ -220,6 +227,15 @@ export function proofNote(evidence: string[]): string | undefined {
     m = /contrast=([\d.]+):1/.exec(e);
     if (m) notes.push(`Cancel text contrast ${m[1] ?? ''}:1`);
     if (e === 'PROOF: defaultChecked=true') notes.push('Ticked before you touched it');
+    // [Ember, 8 Dec 2026] A paid extra already on: what it adds, and how small it is printed.
+    if (e === 'switched-on') notes.push('Already switched on');
+    m = /^added-cost=(\S+)$/.exec(e);
+    if (m) {
+      const print = /^print=(\d+)px$/.exec(evidence.find((x) => x.startsWith('print=')) ?? '');
+      notes.push(
+        `Adds ${m[1] ?? ''} to your order${print ? `, in ${print[1] ?? ''}px print` : ''}`,
+      );
+    }
     // [Ember, 1 Dec 2026] Proof over days.
     const days = historyNote(e);
     if (days) notes.push(days);

@@ -2,6 +2,17 @@
 // Finds checkboxes and toggles that were checked in the original HTML.
 import type { Candidate } from '../types.js';
 import { getDoc, getDocRoot, getContext } from './utils.js';
+import { moneyIn } from './pricing.js';
+import { smallPrint } from './tricks.js';
+
+/** [Ember, 8 Dec 2026] What a box ticked for you adds to the bill, and how small it is
+ *  printed: "added-cost=$6.99", "print=11px". */
+function costOf(label: string, el: Element): string[] {
+  const money = moneyIn(label).find((m) => m.value > 0);
+  if (!money) return [];
+  const print = smallPrint(el.closest('label') ?? el.parentElement ?? el);
+  return [`added-cost=${money.symbol}${money.value.toFixed(2)}`, ...(print ? [print] : [])];
+}
 
 /** Label text that indicates an add-on, marketing, or cost */
 const ADDON_RE =
@@ -47,7 +58,11 @@ export function detectSneaking(root: Document | Element): Candidate[] {
       pattern: 'sneaking',
       text: labelText.slice(0, 280) || input.name,
       context: getContext(input),
-      evidence: ['defaultChecked=true', ...(isAddon ? ['label-mentions-addon'] : [])],
+      evidence: [
+        'defaultChecked=true',
+        ...(isAddon ? ['label-mentions-addon'] : []),
+        ...costOf(labelText, input),
+      ],
       proof: false,
       heuristicScore: isAddon ? 0.85 : 0.65,
       el: input,
@@ -65,7 +80,11 @@ export function detectSneaking(root: Document | Element): Candidate[] {
       pattern: 'sneaking',
       text: labelText.slice(0, 280) || 'switch',
       context: getContext(toggle),
-      evidence: ['aria-checked=true', ...(isAddon ? ['label-mentions-addon'] : [])],
+      evidence: [
+        'aria-checked=true',
+        ...(isAddon ? ['label-mentions-addon'] : []),
+        ...costOf(labelText, toggle),
+      ],
       proof: false,
       heuristicScore: isAddon ? 0.85 : 0.65,
       el: toggle,

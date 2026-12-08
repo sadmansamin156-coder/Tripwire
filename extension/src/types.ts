@@ -87,7 +87,11 @@ export type ExtensionMessage =
   /** [Ember, 1 Dec 2026] The domain-age lookup: the bare domain, nothing else. */
   | { type: 'DOMAIN_AGE'; domain: string }
   // [Ember, 6 Dec 2026] The panel's "All settings" row.
-  | { type: 'OPEN_OPTIONS' };
+  | { type: 'OPEN_OPTIONS' }
+  // [Ember, 8 Dec 2026] One click follows the tab: the worker opens the panel on each
+  // page it loads; the cross tells the worker to stop.
+  | { type: 'FOLLOW_OPEN' }
+  | { type: 'FOLLOW_STOP' };
 
 export interface ReportReply {
   summary: string;

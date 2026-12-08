@@ -4,11 +4,13 @@ A Chrome extension that catches manipulative shopping-site design ("dark pattern
 
 Built for the IBM AI Builders Challenge. See **How IBM Bob built Tripwire** below.
 
-![Tripwire on the Demo Shop's product page](docs/screens/light-product.png)
+![The first view on the Demo Shop's product page: the score, the trace, the verdict and one row for each question](docs/screens/dark-product.png)
 
 ## What it does
 
 Click the Tripwire button on any page. A small panel slides in at once, the page is checked on your device, and each trick it finds is outlined in place with a numbered marker. The panel lists every finding in one line with a confidence level, and gives the site a **Trust Score** out of 100.
+
+**One click, and it stays.** After that click Tripwire follows the tab: the product page, the cart and the checkout are each checked as they open, with no second click, until you press the cross or close the tab. On every page a short **Before you buy** list names what to check before you pay: an extra you did not choose and what it adds, a notice the shop printed small, a renewal, a final sale, and what the page does not state (a delivery date, the shipping cost, a returns policy).
 
 | Finding | What it catches | How Tripwire proves it |
 |---|---|---|
@@ -28,7 +30,7 @@ Click the Tripwire button on any page. A small panel slides in at once, the page
 
 **Review check.** No tool can prove a single review fake, so Tripwire reports what it can measure: a headline rating that its own star breakdown does not add up to, a review count the breakdown does not reach, word-for-word copies under different names, many reviews dated the same day, reviews sorted best-first by default, and reviews that say the product was given free. Each row takes the shopper to the reviews it is about, one per click ("1 of 2", "2 of 2"). Never scored.
 
-**Proof over days.** Tripwire remembers a page's countdowns and stock claims on your computer only (Settings can switch this off and forget it). A countdown whose deadline ran out on an earlier visit and is back with a new one is proven; "Only 2 left" on several different days is noted.
+**Proof over days.** After a check Tripwire keeps nothing about a site. If you turn on **Remember across visits** in Settings, it keeps a page's countdowns and stock claims on your computer only (and Settings can forget them). A countdown whose deadline ran out on an earlier visit and is back with a new one is proven; "Only 2 left" on several different days is noted.
 
 **Report.** One button turns the findings into a report the shopper can send to a consumer body (FTC in the US, Citizens Advice or the ICO in the UK). IBM Granite writes the opening paragraph from the measured facts only, never the page address; the site, page, time, every measurement and a screenshot are added on the device. The shopper copies or saves it and sends it themselves. Every line says what was seen; none says a law was broken.
 
@@ -70,16 +72,14 @@ To use IBM watsonx.ai in place of local Granite, copy `proxy/.env.example` to `p
 
 ### What you see
 
-![The first view: the score, the trace, the verdict and one row for each question](docs/screens/dark-product.png)
-
-The first view answers in one glance. The dial is the Trust Score. The trace under it has one channel for each row below, flat where nothing was found and raised where something was. The sentence is the verdict. Then one row for each question:
+The first view, pictured at the top of this page, answers in one glance. The dial is the Trust Score. The trace under it has one channel for each row below, flat where nothing was found and raised where something was. The sentence is the verdict. Then one row for each question:
 
 | Row | What it answers |
 |---|---|
-| Site | Is this address what it claims to be? The address, the page, and the public records: when the domain was registered and when the site was first seen |
+| Site | Is this address what it claims to be? The address, the page, and the public records: when the domain was registered and when the site was first seen. Also the caution notices the shop prints itself ("Please note:", a restocking fee, "sold as is"), each one press from where it stands on the page |
 | Trackers | Who is watching: advertising, analytics and session-recording services the page has loaded, and what loads after you press Reject |
 | Pressure | Countdowns, stock claims, guilt-trip wording, pre-ticked boxes, hard-to-cancel choices; how many, and how many are proven |
-| Price | Fees added at checkout, prices that are not what you pay, offers worked out to their real cost |
+| Price | Fees added at checkout, paid extras ticked or switched on for you (the small shipping-protection switch in a corner of the cart), prices that are not what you pay, offers worked out to their real cost |
 | Reviews | What can be measured about the reviews shown: rating arithmetic, copies, same-day bursts, sorting |
 | Delivery | What the page states on delivery, shipping cost and returns, beside how past buyers say their deliveries went |
 
@@ -87,7 +87,7 @@ A row appears only when the page gives it something to answer; Site, Trackers an
 
 ![The More view: each row's detail in a section, with Settings beside it](docs/screens/dark-more.png)
 
-**More** holds the detail behind each row, one section each, and **Settings**: every check can be switched off, what Tripwire remembers can be forgotten, and "Your data" says what is sent and what is kept.
+**More** holds the detail behind each row, one section each, and **Settings**: every check can be switched off, remembering across visits can be switched on and what it holds forgotten, and "Your data" says what is sent, what is kept and what Tripwire uses.
 
 ## How it works
 
@@ -113,11 +113,11 @@ The panel lives in a closed Shadow DOM, so no site's styles can reach it. It fol
 
 ## Privacy
 
-Tripwire collects nothing: no account, no analytics, no server of ours. The extension talks to one address, the proxy on your own computer.
+Tripwire collects nothing: no account, no analytics, no server of ours. The extension talks to one address, the proxy on your own computer. The full policy, with every permission, service and stored key, is in [PRIVACY.md](PRIVACY.md); a test holds it to the code.
 
 - **Sent to Granite:** at most 25 short snippets of suspect text (280 characters each), the heading nearby, the facts Tripwire measured, the summary lines, and up to 40 reviews from the page you are on, so Granite can sort how past deliveries went. Emails, phone numbers and any run of seven or more digits are removed first, and a line that greets you by name is not sent. With local Granite none of this leaves your machine, and the panel's footer says where Granite ran.
-- **Kept on this device:** countdowns and stock claims per page, prices per shop, each site's score per visit, and its public records for a week. That is in effect a record of the sites you checked. It never leaves the browser, and **Forget** clears all of it, including what is kept for the browsing session.
-- **Never sent:** what you type into forms, page addresses, cookies, or the full page. Sensitive fields are skipped before anything leaves the page. The tracker list and the review arithmetic are worked out on your device.
+- **Kept on this device:** nothing about the sites you check; only your settings. While you shop, the readings one page is compared with on the next (countdowns, prices, stock claims, a site's public records) are held in the browser's memory, never on disk. They go when you press the cross or close the tab, and always when the browser closes. Only if you switch on **Remember across visits** (off by default) are each site's score, its prices and its claims kept in this browser, and **Forget** clears all of it.
+- **Never read, never sent:** what you type into a form is not read at all, even on your device. Page addresses, cookies and the full page are never sent. The tracker list and the review arithmetic are worked out on your device.
 - **Only when you ask:** when you click the Tripwire button, the site's name alone (such as `example.shop`, never the page) goes through your proxy to the public domain registry and the Internet Archive, to learn when the address was registered and when the site was first seen. Automatic scans do this only if you turn on "Check public records on automatic scans". A "Look it up" link opens that site only when you click it.
 - **The report:** only the measured facts go to Granite for the summary. The report itself, with its screenshot, is built on your device and sent by you, if you choose.
 - **The proxy's log:** counts and timings only, never text.
@@ -136,10 +136,10 @@ Tripwire collects nothing: no account, no analytics, no server of ours. The exte
 ## Tests
 
 ```bash
-npm test            # 291 unit tests (Vitest, jsdom)
+npm test            # 478 unit tests (Vitest, jsdom)
 npm run lint        # ESLint, typescript-eslint strict
 npm run typecheck
-npm run build && npm run e2e   # 84 end-to-end tests: the real extension in Chromium
+npm run build && npm run e2e   # 129 end-to-end tests: the real extension in Chromium
 ```
 
 The end-to-end suite loads the built extension, scans every Demo Shop page (including a marketplace page rebuilt from a real field test, with hidden dialogs and repeated tricks, and an offers page with every price trick above, a tracked page whose Reject button loads trackers anyway, a reviews page, and a block page; every vendor tag is answered locally) against the proxy in mock mode, and checks counts, scores, the badge, the offline fallback, keyboard use, reduced motion, clean teardown (no listeners left behind), contrast over white and black sites, and the settings page. It saves screenshots of both themes to `docs/screens/`.

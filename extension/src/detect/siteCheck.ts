@@ -12,9 +12,9 @@
 // Every note states what was seen. None says the site is a scam: Tripwire cannot know.
 // Site notes never change the Trust Score, which measures pressure tricks.
 import { moneyIn } from './pricing.js';
-import { hiddenByMarkup } from '../visibility.js';
+import { buttonValue, hiddenByMarkup } from '../visibility.js';
 
-/** The public records looked up for a site (registered, first seen), kept for a week. */
+/** The public records looked up for a site (registered, first seen), kept for this browsing session. */
 export const AGE_PREFIX = 'tripwire_age_';
 
 export type SafetyLevel = 'warning' | 'caution' | 'info' | 'ok';
@@ -536,7 +536,7 @@ export function looksLikeShop(doc: Document, href: string): boolean {
   for (const el of Array.from(
     doc.querySelectorAll('button, a, input[type=submit], [role=button]'),
   )) {
-    const text = el instanceof HTMLInputElement ? el.value : el.textContent;
+    const text = buttonValue(el) || el.textContent;
     // [Ember, 6 Dec 2026] Field test: a YouTube description link, "Check out APTHCRY
     // Socks! Use code…", made YouTube a shop with no returns page. A buy button is short.
     if (text.trim().length <= 40 && SHOP_BUTTON.test(text)) return true;

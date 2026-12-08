@@ -19,7 +19,15 @@ export interface BriefRow {
 
 export interface BriefInput {
   isShop: boolean;
-  findings: { pattern: PatternId; title: string; note?: string | undefined; proven: boolean }[];
+  /** [Ember, 8 Dec 2026] `cost`: a paid extra added without the buyer asking (a box
+   *  ticked for them, a switch already on, a line put in the cart). */
+  findings: {
+    pattern: PatternId;
+    title: string;
+    note?: string | undefined;
+    proven: boolean;
+    cost?: boolean | undefined;
+  }[];
   safety: {
     level: 'warning' | 'caution' | 'info' | 'ok';
     kind: 'site' | 'pay' | 'price';
@@ -126,7 +134,10 @@ function pressureRow(input: BriefInput): BriefRow {
 }
 
 function priceRow(input: BriefInput): BriefRow | null {
-  const finding = input.findings.find((f) => PRICE_PATTERNS.includes(f.pattern));
+  // A fee or a price catch first; then an extra that was added for the buyer.
+  const finding =
+    input.findings.find((f) => PRICE_PATTERNS.includes(f.pattern)) ??
+    input.findings.find((f) => f.cost);
   if (!input.isShop && !finding) return null;
   const row = (state: BriefState, line: string): BriefRow => ({
     key: 'price',
@@ -213,6 +224,65 @@ export function buildBrief(input: BriefInput): BriefRow[] {
     reviewsRow(input),
     deliveryRow(input),
   ].filter((r): r is BriefRow => r !== null);
+}
+
+// ── Before you buy ───────────────────────────────────────────────────────────
+// [Ember, 8 Dec 2026] Sir's order: when the buyer goes to pay, a short list of what to
+// check or put right first, built from what was found and from what the page leaves
+// out. Each point says what to do. Shown on every page of the site while the buyer
+// stays (Sir, 8 Dec: "not only payment"); at most five, the gravest first; none when
+// there is nothing to check. What a page leaves out is said only where something is
+// being bought (a product, the cart, the checkout): a home page owes no delivery date.
+
+const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '');
+
+export function beforeYouBuy(input: BriefInput): string[] {
+  const rows = buildBrief(input);
+  const row = (key: BriefKey): BriefRow | undefined => rows.find((r) => r.key === key);
+  const points: string[] = [];
+
+  const site = input.safety.find((n) => n.kind !== 'price' && n.level === 'warning');
+  if (site) points.push(`Hold your card details for now: ${lower(site.title)}`);
+
+  for (const f of input.findings.filter((x) => x.cost)) {
+    const adds = /Adds (\S+) to your order/.exec(f.note ?? '')?.[1];
+    points.push(
+      adds
+        ? `Take off the extra you did not choose: it adds ${adds}`
+        : 'Take off any extra you did not choose',
+    );
+  }
+  const fee = input.findings.find((f) => f.pattern === 'hidden_costs');
+  if (fee) points.push(`Check the total before you pay: ${lower(fee.note ?? fee.title)}`);
+  if (input.findings.some((f) => f.pattern === 'forced_continuity'))
+    points.push('This renews by itself: note the price, the date and how to cancel');
+
+  for (const n of input.safety.filter((x) => x.id?.startsWith('site-notice')))
+    points.push(`Read this before you pay: ${lower(n.title.replace(/^The shop's notice: /, ''))}`);
+
+  // What the page leaves out.
+  if (input.buyingPage && input.delivery !== undefined && !input.off.includes('delivery')) {
+    const d = input.delivery;
+    if (d?.returns === 'No returns') points.push('This sale is final: it cannot be sent back');
+    const missing = [
+      d?.arrives ? null : 'a delivery date',
+      d?.shipping ? null : 'the shipping cost',
+      d?.returns ? null : 'a returns policy',
+    ].filter((x): x is string => x !== null);
+    if (missing.length > 0)
+      points.push(`Not stated on this page: ${missing.join(', ')}. Find it before you pay`);
+  }
+  const delivery = row('delivery');
+  if (delivery?.state === 'warning')
+    points.push(`${delivery.line}: pay in a way you can claim back`);
+  const reviews = row('reviews');
+  if (reviews?.state === 'warning')
+    points.push(`Read the low reviews first: ${lower(reviews.line)}`);
+
+  const hurry = input.findings.find((f) => f.proven && !f.cost && f.pattern === 'fake_urgency');
+  if (hurry) points.push('The countdown is not real: take the time you need');
+
+  return [...new Set(points)].slice(0, 5);
 }
 
 /** The row that matters most: a Site warning, then any warning, then the first note. */

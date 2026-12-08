@@ -67,6 +67,7 @@ import { applyScarcityChangeCheck } from './proof/scarcityChange.js';
 import { classify, redact } from './classify.js';
 import { prepareCandidates } from './candidates.js';
 import { isShown } from './visibility.js';
+import { checksOffFrom } from './settings.js';
 import { merge, scoreParts } from './merge.js';
 import {
   liftHighlight,
@@ -96,7 +97,14 @@ import {
   setReviewStep,
   unmountPanel,
 } from './ui/panel.js';
-import { buildBrief, localVerdict, verdictFacts, type BriefRow } from './brief.js';
+import {
+  beforeYouBuy,
+  buildBrief,
+  localVerdict,
+  verdictFacts,
+  type BriefInput,
+  type BriefRow,
+} from './brief.js';
 import { stopSweep, sweep } from './ui/scanBeam.js';
 
 const STAGGER_MS = 140;
@@ -178,6 +186,11 @@ if (!window.__tripwireInjected) {
   window.__tripwireInjected = true;
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === 'SCAN_REQUEST') toggle();
+    // [Ember, 8 Dec 2026] The tab is followed: this page opens the panel by itself.
+    if (message.type === 'FOLLOW_OPEN') {
+      if (!isPanelOpen()) open(false);
+      else if (isMini()) expand();
+    }
   });
   // After the whole module has run: startAuto uses values declared further down.
   if (window.__tripwireAuto) queueMicrotask(startAuto);
@@ -194,16 +207,24 @@ function toggle(): void {
     return;
   }
   if (isPanelOpen()) {
-    close();
+    userClose();
     return;
   }
   open(false);
 }
 
+/** [Ember, 8 Dec 2026] The buyer put Tripwire away: it stops following this tab. */
+function userClose(): void {
+  void chrome.runtime
+    .sendMessage({ type: 'FOLLOW_STOP' } satisfies ExtensionMessage)
+    .catch(() => undefined);
+  close();
+}
+
 function open(quiet: boolean): void {
   mountPanel(
     {
-      close,
+      close: userClose,
       rescan: () => void run(true),
       activate,
       hover: liftHighlight,
@@ -256,7 +277,7 @@ function close(): void {
 
 /** [Ember, 30 Nov 2026] Checks the shopper switched off in Settings: pattern ids,
  *  plus "deals" for the deal maths and "trackers" for the tracker list. */
-let checksOff = new Set<string>();
+let checksOff = checksOffFrom({});
 
 /** [Ember, 1 Dec 2026] How sure a finding must be to show without asking: Strict shows
  *  only high confidence, Balanced high and medium, Everything all of them. Older
@@ -280,16 +301,17 @@ async function readSettings(): Promise<void> {
       'showLowConfidence',
       'sensitivity',
       'checksOff',
+      'remember',
       'autoScan',
     ]);
     sensitivity = readSensitivity(stored);
     showLow = sensitivity === 'all';
-    checksOff = new Set(Array.isArray(stored.checksOff) ? stored.checksOff.map(String) : []);
+    checksOff = checksOffFrom(stored);
     autoOn = stored.autoScan === true;
   } catch {
     sensitivity = 'balanced';
     showLow = false;
-    checksOff = new Set();
+    checksOff = checksOffFrom({});
   }
 }
 
@@ -573,16 +595,23 @@ async function run(force: boolean): Promise<void> {
 }
 
 /** [Ember, 6 Dec 2026] The brief's rows for a scan and the findings in sight. */
-function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
+function briefInput(scan: Scan, shown: Finding[]): BriefInput {
   const { reviews } = scan;
   const proven = new Set(scan.candidates.filter((c) => c.proof).map((c) => c.id));
-  return buildBrief({
+  // [Ember, 8 Dec 2026] Extras added for the buyer that carry a price.
+  const costly = new Set(
+    scan.candidates
+      .filter((c) => c.evidence.some((e) => e.startsWith('added-cost=')))
+      .map((c) => c.id),
+  );
+  return {
     isShop: scan.isShop,
     findings: shown.map((f) => ({
       pattern: f.pattern,
       title: f.title,
       note: f.note,
       proven: proven.has(f.id),
+      cost: costly.has(f.id),
     })),
     safety: scan.safety,
     trackers: scan.trackers,
@@ -602,7 +631,16 @@ function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
     buyingPage: pageKind(location.href, document.title) !== null,
     pending,
     off: [...checksOff],
-  });
+  };
+}
+
+function briefOf(scan: Scan, shown: Finding[]): BriefRow[] {
+  return buildBrief(briefInput(scan, shown));
+}
+
+/** [Ember, 8 Dec 2026] What to check before paying, on every page of the site. */
+function beforeBuyOf(scan: Scan, shown: Finding[]): string[] {
+  return beforeYouBuy(briefInput(scan, shown));
 }
 
 /** Shows the current scan: the panel rows and the page highlights, numbered alike. */
@@ -623,6 +661,7 @@ function render(animate: boolean): void {
     current.verdict?.facts === verdictFacts(brief).join('\n') ? current.verdict.text : null;
   renderResults({
     brief,
+    beforeBuy: beforeBuyOf(current, shown),
     verdict: granite ?? localVerdict(brief),
     findings: shown,
     trustScore: current.result.trustScore,

@@ -145,6 +145,8 @@ export interface PanelView {
   brief?: BriefRow[];
   /** The verdict sentence: Granite's when it has answered, else the device's own. */
   verdict?: string;
+  /** [Ember, 8 Dec 2026] What to check before paying; empty when there is nothing. */
+  beforeBuy?: string[];
 }
 
 export interface SafetyView {
@@ -412,6 +414,15 @@ ${REPORT_CSS}
    mark is that channel's own piece of the trace. A clear answer sits back in the
    secondary colour; a note or a warning comes forward. */
 .brief { margin: 0 calc(-1 * var(--tw-s4)) var(--tw-s5); }
+/* [Ember, 8 Dec 2026] Before you buy: what to check or put right, as plain points. The
+   mark is a short rule in the accent, the instrument's own tick; no colour of alarm,
+   since each row above already carries its state. */
+.todo { margin: 0 0 var(--tw-s7); }
+.todo .sect { margin: 0 0 var(--tw-s3); }
+.todo-list { list-style: none; margin: 0; padding: var(--tw-s5) var(--tw-s7); border-radius: var(--tw-radius-inner); background: var(--tw-group); }
+.todo-list li { position: relative; padding-left: var(--tw-s7); line-height: 1.4; overflow-wrap: anywhere; }
+.todo-list li + li { margin-top: var(--tw-s4); }
+.todo-list li::before { content: ''; position: absolute; left: 0; top: 0.65em; width: 8px; height: 1.5px; border-radius: var(--tw-radius-capsule); background: var(--tw-accent); }
 .brief-row {
   position: relative; display: flex; align-items: flex-start; gap: var(--tw-s5); width: 100%;
   min-height: 44px; padding: var(--tw-s6) var(--tw-s4); border: 0; margin: 0; border-radius: var(--tw-radius-row);
@@ -705,7 +716,10 @@ ${REPORT_CSS}
 .safety .row.fact { cursor: default; }
 .safety .row.fact::after { display: none; }
 .safety .row.fact:active { transform: none; }
-.safety [data-level='warning'] .icon, .safety [data-level='warning'] .conf { color: var(--tw-red); }
+.safety [data-level='warning'] .icon { color: var(--tw-red); }
+/* [Ember, 6 Dec 2026] Audit: the word "Warning" at 11 px measured 4.2:1 in the red
+   itself; a fifth of white (#ff6a61) brings it past 4.5:1. The icon keeps the red. */
+.safety [data-level='warning'] .conf { color: #ff6a61; }
 .safety [data-level='caution'] .icon, .safety [data-level='caution'] .conf { color: var(--tw-amber); }
 .safety [data-level='ok'] .icon, .safety [data-level='ok'] .conf { color: var(--tw-green); }
 .lookups { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tw-s6) var(--tw-s4); margin: var(--tw-s4) var(--tw-s7) 0; }
@@ -960,6 +974,7 @@ const PANEL_HTML = `
   <p class="verdict-line" aria-live="polite"></p>
   <div class="scroll">
     <div class="brief" role="list" aria-label="Summary"></div>
+    <section class="todo" aria-labelledby="tw-todo-h" hidden><h3 class="sect" id="tw-todo-h">Before you buy</h3><ul class="todo-list"></ul></section>
     <div class="group"></div>
     <button class="text-btn all" type="button" hidden></button>
     <div class="calm" hidden></div>
@@ -1099,6 +1114,7 @@ interface Refs {
   revFoot: HTMLElement;
   score: HTMLElement;
   brief: HTMLElement;
+  todo: HTMLElement;
   verdictLine: HTMLElement;
   strip: HTMLElement;
   all: HTMLButtonElement;
@@ -1377,6 +1393,7 @@ export function mountPanel(
     revFoot: q(shadow, '.rev-foot'),
     score: q(shadow, '.score'),
     brief: q(shadow, '.brief'),
+    todo: q(shadow, '.todo'),
     verdictLine: q(shadow, '.verdict-line'),
     strip: q(shadow, '.strip'),
     all: q(shadow, '.all') as HTMLButtonElement,
@@ -1840,6 +1857,7 @@ export function renderScanning(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief(null, false);
+  renderTodo([]);
   syncSections(null, []);
   // A new scan applies the settings: "Rescan to apply" has been done.
   refs.moreView.classList.remove('changed');
@@ -2090,6 +2108,19 @@ const briefRows = new Map<BriefRow['key'], HTMLButtonElement>();
 /** The brief's rows, keyed and updated in place: when only a line changes (Granite
  *  answered, Reject was pressed) nothing is rebuilt, so nothing flickers. `null` shows
  *  three skeletons while the page is read. */
+/** The points to check before paying. Text only, set as text: never markup. */
+function renderTodo(points: string[]): void {
+  if (!refs) return;
+  refs.todo.hidden = points.length === 0;
+  q(refs.todo, '.todo-list').replaceChildren(
+    ...points.map((p) => {
+      const li = document.createElement('li');
+      li.textContent = p;
+      return li;
+    }),
+  );
+}
+
 function renderBrief(list: BriefRow[] | null, animate: boolean): void {
   if (!refs) return;
   const box = refs.brief;
@@ -2793,6 +2824,7 @@ export function renderBlocked(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief([], false);
+  renderTodo([]);
   syncSections(null, []);
   setVerdict(null, false);
   setShowAll(false, false);
@@ -3070,6 +3102,7 @@ export function renderResults(view: PanelView): void {
   renderCharts(view);
   const brief = view.brief ?? [];
   renderBrief(brief, animate);
+  renderTodo(view.waiting ? [] : (view.beforeBuy ?? []));
   syncSections(view, brief);
   // The sentence waits for the final result: it never advises on half a scan.
   setVerdict(view.waiting ? '' : (view.verdict ?? ''), !reducedMotion());
@@ -3203,6 +3236,7 @@ export function renderError(): void {
   renderSafety([], []);
   renderCharts(null);
   renderBrief([], false);
+  renderTodo([]);
   syncSections(null, []);
   setVerdict(null, false);
   setShowAll(false, false);

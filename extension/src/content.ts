@@ -754,7 +754,7 @@ function render(animate: boolean): void {
     beforeBuy: beforeBuyOf(current, shown),
     watching: current.stream !== null,
     find: current.shelf ? shelfPicks(current.shelf).map(({ id, text }) => ({ text, go: id })) : [],
-    verdict: granite ?? localVerdict(brief),
+    verdict: granite ?? localVerdict(brief, current.stream !== null),
     findings: shown,
     trustScore: current.result.trustScore,
     trustBand: current.result.trustBand,

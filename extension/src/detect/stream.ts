@@ -17,7 +17,7 @@ const rect: RectOf = (el) => el.getBoundingClientRect();
 
 /** The words a page uses when it is there to be watched. */
 const WATCH_WORDS =
-  /\b(watch|episodes?|seasons?|stream(?:ing)?|subbed|dubbed|full movie|anime|s\d{1,2}\s?e\d{1,3})\b/i;
+  /\b(watch|episodes?|seasons?|stream(?:ing)?|subbed|dubbed|movies?|films?|anime|s\d{1,2}\s?e\d{1,3})\b/i;
 const WATCH_LINK = /\b(watch|episodes?|movies?|series|anime)\b/i;
 
 const PLAYERS =
@@ -296,6 +296,58 @@ export function detectFakeControls(
     });
   }
   return out;
+}
+
+// ── Adverts before the click (Ember, 8 Dec 2026) ─────────────────────────────
+// Sir's field test: on a free film page he pressed the player and an advert opened;
+// Tripwire had said nothing. An advert opened from script cannot be seen before the
+// press, and Tripwire presses nothing. What can be measured is how the page is built:
+// the player belongs to another site, the same film is offered from several "servers",
+// or the page calls itself free to watch online. On a free page at an address Tripwire
+// does not know, any of those is said before the press, with what was measured.
+
+const SERVER_WORD = /^(?:server\b|mirror\b)|\bserver\s*\d/i;
+const FREE_CLAIM = /\b(online free|free online|watch free|free movies?|full movie)\b/i;
+
+export function advertNote(
+  doc: Document,
+  player: Element | null,
+  pageHost: string,
+  shown: Shown = isShown,
+): SafetyNote | null {
+  const own = splitHost(pageHost.replace(/^www\./, '')).domain;
+  const reasons: string[] = [];
+  const frame = player?.matches('iframe') ? player : (player?.querySelector('iframe') ?? null);
+  const from = frame ? siteOf(frame.getAttribute('src') ?? '', doc.baseURI) : null;
+  if (from && from !== own && !ownSite(from))
+    reasons.push(`the player belongs to another site, ${from}, and Tripwire cannot read inside it`);
+  const named = Array.from(doc.querySelectorAll('a, button, li, [role="button"]')).filter(
+    (el) =>
+      !el.closest('tripwire-root') &&
+      el.textContent.length <= 40 &&
+      SERVER_WORD.test(el.textContent.trim()) &&
+      shown(el),
+  );
+  // One server, one count: a list item and the button inside it are the same one.
+  const servers = named.filter((el) => !named.some((o) => o !== el && el.contains(o)));
+  if (servers.length >= 2)
+    reasons.push(`the same film is offered from ${String(servers.length)} servers`);
+  const heads = Array.from(doc.querySelectorAll('h1, h2'))
+    .filter((h) => shown(h))
+    .map((h) => h.textContent)
+    .join(' ');
+  const claim = FREE_CLAIM.exec(`${doc.title} ${heads}`)?.[0];
+  if (claim) reasons.push(`it calls itself "${claim.toLowerCase()}"`);
+  if (reasons.length === 0) return null;
+  return {
+    id: 'site-ads-likely',
+    level: 'caution',
+    // Sir's second test: on the site's front page, with no player yet, a press on a
+    // film's picture opened a casino. The page is said as it is: with or without a player.
+    title: `A press on ${player ? 'the player' : 'this page'} may open an advert`,
+    line: `Measured: the page asks nothing to watch, its address is not a service Tripwire knows, and ${reasons.join('; ')}. Pages built this way are paid for by adverts, and some open in a new window on the first press. Close it; install and allow nothing.`,
+    els: player ? [player] : [],
+  };
 }
 
 // ── The frauds (Step 5) ──────────────────────────────────────────────────────

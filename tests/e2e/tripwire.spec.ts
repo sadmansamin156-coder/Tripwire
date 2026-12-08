@@ -2837,6 +2837,75 @@ test.describe('stream', () => {
     ).toHaveCount(1);
   });
 
+  // [Ember, 8 Dec 2026] Sir's field test: a free film page whose player is another
+  // site's frame. Nothing on the page itself is a trick, and an advert opened on the
+  // press. Tripwire says so beforehand, in a film page's words, and nothing of shops.
+  test('the film page: an advert may open on the press, said before it; no shop wording', async ({
+    page,
+    worker,
+    context,
+  }) => {
+    await context.route('https://lanternfilms.example/**', (route) =>
+      route.fulfill({ path: 'fixtures/shop/stream-film.html', contentType: 'text/html' }),
+    );
+    await context.route('https://embed-host.example/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<body></body>' }),
+    );
+    await page.goto('https://lanternfilms.example/film/tidefall');
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.brief.locator('.b-label')).toHaveText(['Site', 'Trackers', 'Player']);
+    await expect(p.briefRow('site')).toHaveAttribute('data-state', 'note');
+    await expect(p.briefRow('site')).toContainText('A press on the player may open an advert');
+    await expect(p.briefRow('pressure')).toContainText('No hidden layer or false button found');
+    await expect(p.verdictLine).toHaveText(
+      'A press on the player may open an advert. Look before you press play.',
+    );
+    await expect(p.root.locator('#tw-todo-h')).toHaveText('Before you watch');
+    await expect(p.root.locator('.todo-btn:visible')).toHaveText([
+      'A press on the player may open an advert: close it, install nothing',
+    ]);
+    await expect(p.numeral).toHaveText('92'); // (75 + 100 + 100) / 3
+    const all = (await p.dialog.innerText()).toLowerCase();
+    for (const word of ['pressure', 'buying', 'hurry', 'buy']) expect(all).not.toContain(word);
+    await openMore(page, 'site');
+    await expect(
+      p.safety.filter({ hasText: 'the player belongs to another site, embed-host.example' }),
+    ).toContainText('the same film is offered from 3 servers');
+    await page.screenshot({ path: `${SCREENS}/stream-film.png` });
+  });
+
+  // Sir's second field test: the same kind of site's front page has no player at all,
+  // and a press on a film's picture opened a casino. It is said there too.
+  test("the film site's front page, no player: an advert may open, said before the press", async ({
+    page,
+    worker,
+    context,
+  }) => {
+    const tiles = ['Tidefall', 'Harbour Lights', 'The Long Shore', 'Night Ferry', 'Salt Road']
+      .map((t, i) => `<a href="/movie/${String(i)}">Watch ${t}</a>`)
+      .join(' ');
+    await context.route('https://lanternfilms.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><title>Lantern Films - Watch Free Movies Online</title><body style="background:#111;color:#eee"><h1>What's hot?</h1><p>Watch movies online for free, without an account.</p>${tiles}</body>`,
+      }),
+    );
+    await page.goto('https://lanternfilms.example/');
+    await clickToolbar(worker);
+    await waitForFinal(page);
+    const p = panel(page);
+    await expect(p.briefRow('site')).toContainText('A press on this page may open an advert');
+    await expect(p.verdictLine).toHaveText(
+      'A press on this page may open an advert. Look before you press play.',
+    );
+    await expect(p.root.locator('.todo-btn:visible')).toHaveText([
+      'A press on this page may open an advert: close it, install nothing',
+    ]);
+    await expect(p.numeral).toHaveText('92');
+  });
+
   test('switched off, the free page shows none of it; a shop page never does', async ({
     page,
     worker,

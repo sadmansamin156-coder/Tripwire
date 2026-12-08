@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   detectClickLayer,
+  advertNote,
   detectFakeControls,
   linkNotes,
   looksLikeStream,
@@ -15,6 +16,7 @@ import {
   type Layout,
 } from '../extension/src/detect/stream.js';
 import { merge, proofNote } from '../extension/src/merge.js';
+import { buildBrief, localVerdict, type BriefInput } from '../extension/src/brief.js';
 import { borrowedBrand, ownSite, streamAddress } from '../extension/src/detect/siteCheck.js';
 import { hiddenByMarkup } from '../extension/src/visibility.js';
 import { checkSafety } from '../extension/src/siteSafety.js';
@@ -487,5 +489,104 @@ describe("a known service's own address", () => {
   it('the same page at an address Tripwire does not know is not', () => {
     page('Films', '<h1>Unlimited films and more</h1><a href="/login">Sign In</a>');
     expect(at('films.example').stream).toBeNull();
+  });
+});
+
+// Sir's field test, 8 Dec: a free film page, a press on the player, an advert, and not a
+// word from Tripwire beforehand.
+describe('adverts before the press', () => {
+  const film = (): void => {
+    const html = readFileSync(
+      join(__dirname, '..', 'fixtures', 'shop', 'stream-film.html'),
+      'utf-8',
+    );
+    document.documentElement.innerHTML = html.replace(/<!doctype[^>]*>/i, '');
+  };
+  it("a free page at an unknown address, its player another site's: said, with what was measured", () => {
+    film();
+    const note = advertNote(
+      document,
+      document.querySelector('iframe'),
+      'lanternfilms.example',
+      shown,
+    );
+    expect(note?.title).toBe('A press on the player may open an advert');
+    expect(note?.line).toContain('the player belongs to another site, embed-host.example');
+    expect(note?.line).toContain('the same film is offered from 3 servers');
+    expect(note?.line).toContain('it calls itself "online free"');
+    expect(note?.els).toEqual([document.querySelector('iframe')]);
+  });
+
+  // Sir's second test: the front page of the same kind of site, no player on it.
+  it('a catalogue with no player says "this page", and points nowhere', () => {
+    page(
+      'HiFilms - Watch Free Movies Online',
+      '<h1>What is hot?</h1><a href="/film/1">Tidefall</a>',
+    );
+    const note = advertNote(document, null, 'hifilms.example', shown);
+    expect(note?.title).toBe('A press on this page may open an advert');
+    expect(note?.line).toContain('it calls itself "watch free"');
+    expect(note?.els).toEqual([]);
+  });
+
+  it('none of the three measured: nothing is said', () => {
+    page('Watch Harbour Lights', '<h1>Harbour Lights</h1><video></video>');
+    expect(
+      advertNote(document, document.querySelector('video'), 'lanternfilms.example', shown),
+    ).toBeNull();
+  });
+
+  it('a known service in the frame is not "another site"', () => {
+    page(
+      'Watch the talk',
+      '<iframe src="https://www.youtube.com/embed/x" allowfullscreen></iframe>',
+    );
+    expect(
+      advertNote(document, document.querySelector('iframe'), 'blog.example', shown),
+    ).toBeNull();
+  });
+});
+
+describe('a page to watch is worded as one', () => {
+  const input = (over: Partial<BriefInput>): BriefInput =>
+    ({
+      isShop: false,
+      off: [],
+      safety: [],
+      trackers: [],
+      afterReject: 0,
+      beforeConsent: false,
+      findings: [],
+      pending: 0,
+      ...over,
+    }) as BriefInput;
+
+  it('the row is Player, not Pressure, and says what was looked for', () => {
+    const rows = buildBrief(input({ stream: { cost: 'free' } }));
+    const row = rows.find((r) => r.key === 'pressure');
+    expect(row).toMatchObject({ label: 'Player', line: 'No hidden layer or false button found' });
+    expect(buildBrief(input({})).find((r) => r.key === 'pressure')?.label).toBe('Pressure');
+  });
+
+  it('the verdict speaks of pressing play, never of buying or hurrying', () => {
+    const ads = {
+      id: 'site-ads-likely',
+      level: 'caution',
+      kind: 'site',
+      title: 'A press on the player may open an advert',
+    };
+    const rows = buildBrief(input({ stream: { cost: 'free' }, safety: [ads] as never }));
+    expect(localVerdict(rows, true)).toBe(
+      'A press on the player may open an advert. Look before you press play.',
+    );
+    const tracked = buildBrief(
+      input({
+        stream: { cost: 'free' },
+        trackers: [{ kind: 'analytics', company: 'Google Analytics' }] as never,
+      }),
+    );
+    expect(localVerdict(tracked, true)).toBe(
+      '1 tracker: Google Analytics. Nothing found on the player.',
+    );
   });
 });

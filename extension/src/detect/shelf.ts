@@ -34,11 +34,22 @@ export interface ShelfPick {
 
 const CARD =
   'li, article, [class*="product" i], [class*="card" i], [class*="item" i], [class*="tile" i]';
-/** A price that is not what the buyer pays: struck through, or the old one. */
-const STRUCK =
-  'del, s, strike, [class*="was" i], [class*="old" i], [class*="compare" i], [class*="original" i], [class*="list-price" i], [class*="strike" i]';
+/** A price that is not what the buyer pays: struck through, or the old one.
+ *  [Ember, 8 Dec 2026] Sir's field test: a $49.99 set was named "Most expensive: $440".
+ *  The class was matched by letters, so "old" struck out every price styled "bold" or
+ *  "gold" and left only the retail figure. It is matched by whole words now. */
+const STRUCK_TAG = 'del, s, strike';
+const STRUCK_CLASS =
+  /(?:^|[\s_-])(?:was|old|compare|compared|original|list[\s_-]?price|strike|strikethrough)(?:$|[\s_-])/i;
+function struck(el: Element): boolean {
+  if (el.matches(STRUCK_TAG)) return true;
+  const cls = (el.getAttribute('class') ?? '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  return STRUCK_CLASS.test(cls);
+}
+/** Money that is beside the price and is not it: a unit price, a saving, shipping, and
+ *  the price somewhere else ("Retail Price: $440", "RRP $60", "was $50"). */
 const NOT_THE_PRICE =
-  /[$£€]\s?\d[\d,.]*\s*(?:\/|per\b)\s*[\w.]+|\bsave\s+(?:up to\s+)?[$£€]\s?[\d,.]+|[$£€]\s?[\d,.]+\s+off\b|\+?\s*[$£€]\s?[\d,.]+\s+(?:shipping|delivery|postage)\b/gi;
+  /[$£€]\s?\d[\d,.]*\s*(?:\/|per\b)\s*[\w.]+|\bsave\s+(?:up to\s+)?[$£€]\s?[\d,.]+|[$£€]\s?[\d,.]+\s+off\b|\+?\s*[$£€]\s?[\d,.]+\s+(?:shipping|delivery|postage)\b|\b(?:retail|rrp|msrp|list price|regular price|compare at|was)\b[^$£€\d]{0,15}[$£€]\s?[\d,.]+/gi;
 const SORT_OPTION =
   /price|rating|review|newest|featured|relevan|best[ -]?sell|popular|low to high|high to low/i;
 const SORT_WORD = /^(sort|sort by|filter|filters|sort (&|and) filter|refine)\b/i;
@@ -51,8 +62,9 @@ function priceOf(card: Element): Money | null {
   let text = '';
   const walker = card.ownerDocument.createTreeWalker(card, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const struck = n.parentElement?.closest(STRUCK);
-    if (struck && card.contains(struck) && struck !== card) continue;
+    let over = n.parentElement;
+    while (over && over !== card && !struck(over)) over = over.parentElement;
+    if (over && over !== card) continue;
     text += ` ${n.nodeValue ?? ''}`;
   }
   const prices = moneyIn(clean(text).replace(NOT_THE_PRICE, ' ')).filter((m) => m.value > 0);

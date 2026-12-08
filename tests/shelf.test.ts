@@ -89,6 +89,53 @@ describe('the products a page shows', () => {
   });
 });
 
+// Sir's field test, 8 Dec: "$49.99" in bold, "(Retail Price: $440)" beneath it.
+describe('the price paid, on a card that also names a price elsewhere', () => {
+  const card = (price: string, extra: string, name: string): string =>
+    `<li class="product"><a href="/p"><h3>${name}</h3></a>${price}${extra}</li>`;
+  const shelfOf = (cards: string[]) => {
+    document.body.innerHTML = `<ul>${cards.join('')}</ul>`;
+    return readShelf(document, shown);
+  };
+
+  it('a price styled "bold" or "gold" is the price; a retail price beside it is not', () => {
+    const shelf = shelfOf([
+      card(
+        '<span class="font-bold text-gold">$49.99</span>',
+        '<p>Inspired by Les Sables Roses (Retail Price: $440)</p>',
+        'Discovery Set',
+      ),
+      card('<span class="font-bold">$35.00</span>', '', 'Ocean Dive'),
+      card('<span class="font-bold">$45.00</span>', '<p>RRP $120</p>', 'Nomad Magic'),
+      card('<span class="font-bold">$39.00</span>', '<p>was $60</p>', 'Night Oud'),
+    ]);
+    expect(shelf?.items.map((i) => i.price.value)).toEqual([49.99, 35, 45, 39]);
+    if (!shelf) throw new Error('no shelf');
+    expect(shelfPicks(shelf)[1]?.text).toBe('Most expensive: $49.99, Discovery Set');
+  });
+
+  it('a price in an element named for the old price is still left out', () => {
+    const shelf = shelfOf(
+      ['A', 'B', 'C', 'D'].map((n) =>
+        card(
+          '<span class="price">$20.00</span><span class="price--old">$80.00</span><span class="comparePrice">$90.00</span>',
+          '',
+          `Bottle ${n}`,
+        ),
+      ),
+    );
+    expect(shelf?.items.map((i) => i.price.value)).toEqual([20, 20, 20, 20]);
+  });
+});
+
+it('a product sort set to "Best selling" is not a report on the reviews', () => {
+  document.body.innerHTML =
+    '<label>Sort by <select><option selected>Best selling</option><option>Price, low to high</option><option>Highest rating</option></select></label>' +
+    '<section class="reviews"><h2>Reviews</h2><div class="review"><p>Good scent, lasts all day long for me.</p></div></section>';
+  const got = checkReviews(document, shown, []);
+  expect(JSON.stringify(got)).not.toContain('sorted by');
+});
+
 describe("a review's own rating", () => {
   it.each([
     ['<div><span aria-label="1 out of 5 stars"></span></div>', 1],

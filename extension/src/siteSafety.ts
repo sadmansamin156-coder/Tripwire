@@ -22,6 +22,7 @@ import { findNotices } from './detect/notices.js';
 import {
   linkNotes,
   looksLikeStream,
+  advertNote,
   streamCost,
   streamFrauds,
   streamNote,
@@ -96,6 +97,10 @@ export function checkSafety(
         line: 'This page loads an advert service that opens new windows on a click. Close them; do not install or allow anything they ask.',
         els: [],
       });
+    else if (cost !== 'paid' && address?.id === 'site-unknown') {
+      const ads = advertNote(doc, found.player, where.host);
+      if (ads) notes.push(ads);
+    }
   }
   if (!off.has('site')) {
     notes.push(...checkAddress(where.host, where.protocol));

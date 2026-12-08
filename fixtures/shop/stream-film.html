@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- [Ember, 8 Dec 2026] Demo Stream, the film page. Built as the page in Sir's field
+       test was: a made-up film on a made-up free site ("Lantern Films"), its player an
+       iframe from another site, the same film offered from three servers, and no layer,
+       no false button and no advert service on the page itself. The advert there opened
+       from inside the frame, where Tripwire cannot read. -->
+  <title>Watch Tidefall: The Long Shore Online Free — Lantern Films</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #0d0d10; color: #ececf1; }
+    .bar { display: flex; gap: 24px; align-items: center; padding: 14px 32px; border-bottom: 1px solid #24242c; }
+    .bar strong { font-size: 18px; }
+    main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+    .player { border-radius: 12px; overflow: hidden; background: #000; }
+    iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: linear-gradient(135deg, #20202a, #3b3b4a); }
+    .hint { text-align: center; color: #a3a3ad; margin: 18px 0 12px; }
+    .servers { display: flex; gap: 12px; justify-content: center; list-style: none; padding: 0; margin: 0 0 28px; }
+    .servers button { font: inherit; padding: 12px 20px; border: 0; border-radius: 8px; background: #24242c; color: #ececf1; }
+    .servers .on { background: #f4dc1b; color: #111; }
+    h1 { font-size: 30px; font-weight: 400; margin: 0 0 12px; }
+    footer { margin-top: 40px; font-size: 13px; color: #8a8a94; }
+  </style>
+</head>
+<body>
+  <div class="bar"><strong>Lantern Films</strong><span>Home</span><span>Top rated</span></div>
+  <main>
+    <div class="player"><iframe src="https://embed-host.example/e/tidefall" allowfullscreen title="Player"></iframe></div>
+    <p class="hint">If current server doesn't work please try other servers below.</p>
+    <ul class="servers">
+      <li><button class="on">Server UpStream</button></li>
+      <li><button>Server Vidline</button></li>
+      <li><button>Server Corecast</button></li>
+    </ul>
+    <h1>Tidefall: The Long Shore</h1>
+    <p>A lighthouse keeper's daughter rows out to a wreck no chart admits to. Released 2026, 104 min.</p>
+    <footer>Lantern Films does not store any files on its server.</footer>
+  </main>
+</body>
+</html>

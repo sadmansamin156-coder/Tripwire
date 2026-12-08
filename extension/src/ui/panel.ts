@@ -376,7 +376,7 @@ ${REPORT_CSS}
 .row:first-child { border-top-left-radius: var(--tw-radius-inner); border-top-right-radius: var(--tw-radius-inner); }
 .row:last-child { border-bottom-left-radius: var(--tw-radius-inner); border-bottom-right-radius: var(--tw-radius-inner); }
 .row + .row::before {
-  content: ''; position: absolute; top: 0; left: 44px; right: 0;
+  content: ''; position: absolute; top: 0; left: 50px; right: 0;
   height: 0.5px; background: var(--tw-separator);
 }
 .row::after {
@@ -385,10 +385,14 @@ ${REPORT_CSS}
 }
 .row:hover::after, .row.hot::after { opacity: 1; }
 .row > * { position: relative; z-index: 1; }
+/* [Ember, 8 Dec 2026] Sir: "change the ui as per gemini". Gemini's Instrument brief: the
+   number is a thin dark-glass pill with bone numerals (01, 02), the same on the page
+   and in the panel; the page's outline keeps the red. */
 .num {
-  flex: none; width: 20px; height: 20px; border-radius: 50%; margin-top: 0;
-  background: var(--tw-red); color: #fff;
-  font-size: var(--tw-size-meta); font-weight: 600; line-height: 20px; text-align: center;
+  flex: none; width: 26px; height: 20px; border-radius: var(--tw-radius-capsule); margin-top: 0;
+  background: var(--tw-accent-tint); color: var(--tw-accent);
+  box-shadow: inset 0 0 0 0.5px var(--tw-accent);
+  font: 600 11px/20px var(--tw-mono); text-align: center; letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--tw-s1); }
@@ -405,6 +409,26 @@ ${REPORT_CSS}
 /* [Ember, 6 Dec 2026] What a proof measured, in sight under the explanation. */
 .note { margin-top: var(--tw-s1); font-size: var(--tw-size-meta); font-weight: 500; color: var(--tw-label-2); font-variant-numeric: tabular-nums; }
 .note:empty { display: none; }
+/* [Ember, 8 Dec 2026] Gemini's Instrument brief, the part Sir could not see: a
+   measurement is a reading, set in the instrument's fixed-width figures inside a ruled
+   bone frame; a judgement (Granite's, or the device's own rules) sits in a recessed band
+   that says whose reading it is. The two are never set alike. */
+.row[data-src='measured'] .note {
+  align-self: stretch; margin-top: var(--tw-s2); padding: var(--tw-s2) var(--tw-s3);
+  border-left: 1.5px solid var(--tw-accent); border-radius: 0 4px 4px 0;
+  background: var(--tw-accent-tint); color: var(--tw-accent);
+  font: 500 11px/16px var(--tw-mono); font-variant-numeric: tabular-nums;
+}
+.row:not([data-src='measured']) .expl {
+  align-self: stretch; margin-top: var(--tw-s1); padding: var(--tw-s2) var(--tw-s3);
+  border-radius: 6px; background: var(--tw-fill);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.row:not([data-src='measured']) .expl::before {
+  content: attr(data-by); display: block; margin-bottom: 2px;
+  font: 500 10px/14px var(--tw-mono); letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--tw-label-2); opacity: 0.8;
+}
 /* Three findings show; "Show all" opens the same list in place. */
 .row.over { display: none; }
 .all { display: block; margin: var(--tw-s5) auto var(--tw-s2); font-size: var(--tw-size-small); } /* 4px below: its 44 pt target clears the scroll edge now that it ends the view */
@@ -2156,14 +2180,17 @@ function fillRow(row: HTMLButtonElement, f: Finding, n: number, total: number, s
   const tag = q(row, '.src');
   tag.dataset.src = src;
   tag.textContent = SOURCE[src].tag;
-  q(row, '.num').textContent = String(n);
+  row.dataset.src = src;
+  q(row, '.num').textContent = String(n).padStart(2, '0');
   q(row, '.title').textContent = f.title;
   const conf = q(row, '.conf');
   conf.textContent = CONFIDENCE_WORD[f.band];
   // Percentages stay in the tooltip (§7.7), with what a proof measured.
   const pct = `Confidence ${String(Math.round(f.confidence * 100))}%`;
   row.title = f.note ? `${f.note}\n${pct}` : pct;
-  q(row, '.expl').textContent = f.explanation;
+  const expl = q(row, '.expl');
+  expl.textContent = f.explanation;
+  expl.dataset.by = src === 'granite' ? "Granite's reading" : "Tripwire's reading";
   // [Ember, 6 Dec 2026] The measurement is in sight as well as in the tooltip.
   q(row, '.note').textContent = f.note ?? '';
   row.classList.toggle('over', n > SHOWN_ROWS && !showAll);
@@ -3349,10 +3376,10 @@ export function renderResults(view: PanelView): void {
     view.hiddenLow > 0
       ? `Nothing Tripwire is sure of. ${plural(view.hiddenLow, 'less certain finding is', 'less certain findings are')} hidden.`
       : siteWarnings > 0
-        ? `No pressure tricks found, but the site check raised ${plural(siteWarnings, 'warning', 'warnings')}.`
+        ? `${view.watching ? 'Nothing found on the player' : 'No pressure tricks found'}, but the site check raised ${plural(siteWarnings, 'warning', 'warnings')}.`
         : briefClear
           ? 'Nothing to flag on this page.'
-          : 'No pressure tricks found. The other things to know are above.';
+          : `${view.watching ? 'Nothing found on the player' : 'No pressure tricks found'}. The other things to know are above.`;
   // A green tick means a clean page; with findings hidden, the quiet notice mark.
   // [Ember, 6 Dec 2026] Nor does the tick sit under a brief row that warns.
   const calmKind = view.hiddenLow > 0 || siteWarnings > 0 || !briefClear ? 'held' : 'clean';

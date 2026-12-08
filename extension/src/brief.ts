@@ -122,7 +122,9 @@ function trackersRow(input: BriefInput): BriefRow {
 function pressureRow(input: BriefInput): BriefRow {
   const row = (state: BriefState, line: string): BriefRow => ({
     key: 'pressure',
-    label: 'Pressure',
+    // [Ember, 8 Dec 2026] Sir: "i was in movie website; why u write pressure trick…
+    // thats for e-commerce". On a page to watch, the row answers for the player.
+    label: input.stream ? 'Player' : 'Pressure',
     state,
     line,
   });
@@ -141,6 +143,7 @@ function pressureRow(input: BriefInput): BriefRow {
   // A price trick lowers the score too: under a dial that reads "Some concerns" this
   // row does not say there were none, it says where they are.
   const priced = input.findings.some((f) => PRICE_PATTERNS.includes(f.pattern));
+  if (input.stream && !priced) return row('clear', 'No hidden layer or false button found');
   return row('clear', priced ? 'No tricks apart from the price' : 'No pressure tricks');
 }
 
@@ -350,6 +353,8 @@ export function beforeYouBuy(input: BriefInput): Point[] {
       add('Install nothing to watch: a film plays in the browser', place(update), 'more:site');
     const allow = note('site-allow-bait');
     if (allow) add('Do not press Allow: it lets this site send adverts', place(allow), 'more:site');
+    const ads = note('site-ads-likely');
+    if (ads) add(`${ads.title}: close it, install nothing`, place(ads), 'more:site');
     if (note('site-popunder'))
       add(
         'Adverts may open by themselves: close them, install nothing',
@@ -460,11 +465,17 @@ function gravest(rows: BriefRow[]): BriefRow | undefined {
 }
 
 /** The verdict written on the device: the most serious row first, then what to do. */
-export function localVerdict(rows: BriefRow[]): string {
+export function localVerdict(rows: BriefRow[], watching = false): string {
   const row = gravest(rows);
   if (!row) return 'Nothing here looks wrong.';
-  const advice =
-    row.state === 'note'
+  // On a page to watch nobody is buying or being hurried: the advice is about the press.
+  const advice = watching
+    ? row.key === 'site' && row.state === 'warning'
+      ? 'Do not enter card details here.'
+      : row.state === 'note' && row.key !== 'site'
+        ? 'Nothing found on the player.'
+        : 'Look before you press play.'
+    : row.state === 'note'
       ? 'Nothing here needs to hurry you.'
       : row.key === 'site'
         ? 'Do not enter card details here.'

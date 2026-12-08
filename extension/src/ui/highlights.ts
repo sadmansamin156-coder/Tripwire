@@ -31,18 +31,20 @@ html[${STAGE_ATTR}] [${ATTR}]:not([${HOT_ATTR}]) {
 `;
 
 const MARKER_CSS = `
+/* [Ember, 8 Dec 2026] Gemini's Instrument brief: a thin dark-glass pill with bone
+   numerals (01, 02), as in the panel. The outline round the element keeps the red. */
 .marker {
   position: absolute; top: 0; left: 0;
-  width: 20px; height: 20px; border-radius: 50%;
-  background: #FF3B30; color: #fff;
-  font: 600 11px/20px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  font-variant-numeric: tabular-nums; text-align: center;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.25), 0 0 0 1.5px rgba(255,255,255,0.9);
+  width: 28px; height: 20px; border-radius: 10px;
+  background: rgba(14,15,18,0.9); color: #ece8df;
+  font: 600 11px/20px ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums; text-align: center; letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 0 0 1px rgba(236,232,223,0.6);
   pointer-events: auto; cursor: default;
   will-change: transform;
 }
 .marker > span {
-  display: block; border-radius: 50%;
+  display: block; border-radius: 10px;
   transform: scale(1); opacity: 1;
 }
 .marker.enter > span { transform: scale(0.6); opacity: 0; }
@@ -134,7 +136,7 @@ function position(mark: Mark): void {
   if (off) return;
   // Centred on the outline's top-right corner (outline-offset 3px), so it covers as
   // little of the element's own text as it can; kept inside the viewport.
-  const x = Math.min(Math.max(rect.right + 3 - 10, 4), window.innerWidth - 24);
+  const x = Math.min(Math.max(rect.right + 3 - 14, 4), window.innerWidth - 32);
   const y = Math.min(Math.max(rect.top - 3 - 10, 4), window.innerHeight - 24);
   mark.marker.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 }
@@ -202,7 +204,7 @@ export function syncHighlights(findings: Finding[], opts: SyncOptions): void {
     const existing = marks.get(finding.id);
     if (existing) {
       existing.finding = finding;
-      existing.label.textContent = number;
+      existing.label.textContent = number.padStart(2, '0');
       existing.target.setAttribute(ATTR, number);
       return;
     }
@@ -211,7 +213,7 @@ export function syncHighlights(findings: Finding[], opts: SyncOptions): void {
     marker.className = 'marker';
     marker.style.setProperty('--pop', POP_SPRING);
     const label = document.createElement('span');
-    label.textContent = number;
+    label.textContent = number.padStart(2, '0');
     marker.appendChild(label);
     marker.addEventListener('pointerenter', () => hoverCallback?.(finding.id));
     marker.addEventListener('pointerleave', () => hoverCallback?.(null));

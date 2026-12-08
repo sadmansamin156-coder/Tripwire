@@ -320,6 +320,11 @@ export function checkReviews(
   for (const select of Array.from(doc.querySelectorAll('select'))) {
     const around = `${select.getAttribute('aria-label') ?? ''} ${select.name} ${select.id} ${textOf(select.parentElement ?? select)}`;
     if (!/sort|order|filter|review|rating/i.test(around) || !shown(select)) continue;
+    // [Ember, 8 Dec 2026] Sir's field test: a shop's product sort, set to "Best selling",
+    // was reported as its reviews' order. A control that sorts by price or by sales
+    // sorts products.
+    if (Array.from(select.options).some((o) => /price|best[ -]?sell|featured/i.test(textOf(o))))
+      continue;
     const chosen = select.selectedOptions[0];
     if (chosen && BEST_FIRST.test(textOf(chosen)) && select.options.length > 1) {
       add(

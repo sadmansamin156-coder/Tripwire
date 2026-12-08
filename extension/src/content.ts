@@ -85,6 +85,7 @@ import {
   expand,
   highlightRow,
   isMini,
+  placeAt,
   isPanelOpen,
   minimise,
   mountPanel,
@@ -195,10 +196,7 @@ if (!window.__tripwireInjected) {
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === 'SCAN_REQUEST') toggle();
     // [Ember, 8 Dec 2026] The tab is followed: this page opens the panel by itself.
-    if (message.type === 'FOLLOW_OPEN') {
-      if (!isPanelOpen()) open(false);
-      else if (isMini()) expand();
-    }
+    if (message.type === 'FOLLOW_OPEN' && !isPanelOpen()) open(false);
   });
   // After the whole module has run: startAuto uses values declared further down.
   if (window.__tripwireAuto) queueMicrotask(startAuto);
@@ -253,6 +251,9 @@ function open(quiet: boolean): void {
         if (on) removeHighlights();
         else render(false);
       },
+      // [Ember, 8 Dec 2026] Where the buyer dragged it, kept for the next page of this
+      // browsing session: in the browser's memory, never on disk.
+      moved: (at) => void chrome.storage.session.set({ capsuleAt: at }).catch(() => undefined),
       defuse: toggleDefuse,
       stay: () => presence?.stay(),
       pause: () => void pauseSite(),
@@ -264,8 +265,17 @@ function open(quiet: boolean): void {
   // exactly as the cross does: it stops following and this visit's readings go.
   presence?.stop();
   presence = watchPresence(() => idleMs, showStay, userClose);
-  // An automatic check starts as the pill and opens only if it finds something.
-  if (quiet) minimise();
+  // [Ember, 8 Dec 2026] Sir's order: Tripwire opens as its capsule, on a click as on an
+  // automatic check; the capsule (or a second click) opens the whole panel. An automatic
+  // check still opens by itself when it finds something.
+  minimise();
+  void chrome.storage.session
+    .get('capsuleAt')
+    .then(({ capsuleAt }: { capsuleAt?: { x?: unknown; y?: unknown } }) => {
+      if (typeof capsuleAt?.x === 'number' && typeof capsuleAt.y === 'number')
+        placeAt({ x: capsuleAt.x, y: capsuleAt.y });
+    })
+    .catch(() => undefined);
   void run(false);
 }
 

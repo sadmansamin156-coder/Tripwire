@@ -81,6 +81,8 @@ export interface PanelCallbacks {
   reportBack(): void;
   /** [Ember, 1 Dec 2026] The panel shrank to its pill (true) or opened again (false). */
   mini(on: boolean): void;
+  /** [Ember, 8 Dec 2026] The buyer dragged Tripwire: where it now sits, from its corner. */
+  moved(at: { x: number; y: number }): void;
   /** [Ember, 1 Dec 2026] Defuse pressed: cover the pressure tricks, or uncover them. */
   defuse(): void;
   /** [Ember, 8 Dec 2026] The buyer answered "Still there?". */
@@ -235,7 +237,7 @@ ${REPORT_CSS}
   clip-path: inset(0 0 calc(100% - 44px) calc(100% - 44px) round var(--tw-radius-panel));
 }
 .panel.live {
-  transition: transform var(--tw-dur-spring) var(--tw-spring),
+  transition: transform var(--tw-dur-spring) var(--tw-spring), translate var(--tw-dur-spring) var(--tw-spring),
     clip-path var(--tw-dur-spring) var(--tw-spring), opacity var(--tw-dur-fast) var(--tw-ease-out);
 }
 .panel.exit {
@@ -286,6 +288,13 @@ ${REPORT_CSS}
 .pill[data-band='manipulative'] .p-dot { background: var(--tw-red); }
 .pill:focus-visible { outline: 2px solid var(--tw-accent); outline-offset: -4px; }
 .pill:active { transform: scale(0.97); }
+.pill .p-open { flex: none; color: var(--tw-label-2); }
+/* [Ember, 8 Dec 2026] Sir's order: movable by mouse. The capsule and the header are the
+   handles; the panel is moved with translate, which the compositor does alone. */
+.pill, .header { touch-action: none; }
+.header { cursor: grab; -webkit-user-select: none; user-select: none; }
+.panel.drag, .panel.drag .pill, .panel.drag .header { cursor: grabbing; }
+.panel.drag { transition: none; }
 .panel.mini { clip-path: inset(0 0 calc(100% - 44px) calc(100% - var(--pill-w, 168px)) round var(--tw-radius-panel)); }
 .panel.mini > :not(.pill) { opacity: 0; transition: opacity var(--tw-dur-fast) var(--tw-ease-out); }
 .panel.mini .pill { opacity: 1; pointer-events: auto; transition: opacity var(--tw-dur) var(--tw-ease-out) var(--tw-dur-fast); }
@@ -969,6 +978,11 @@ const SHRINK = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria
   <path d="M7 1.75V5h3.25M5 10.25V7H1.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
+/** [Ember, 8 Dec 2026] The capsule's own sign that it opens: the shrink arrows, outward. */
+const EXPAND = `<svg class="p-open" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+  <path d="M7 1.75h3.25V5M5 10.25H1.75V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
 const PAUSE = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
   <path d="M4 2.5v7M8 2.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const SHIELD = `<svg class="glyph" viewBox="0 0 16 16" aria-hidden="true"><path class="g-fill" d="M8 1.75 13.25 3.6v3.9c0 3.1-2.2 5.45-5.25 6.75C4.95 12.95 2.75 10.6 2.75 7.5V3.6z" stroke="none"/><path d="M8 1.75 13.25 3.6v3.9c0 3.1-2.2 5.45-5.25 6.75C4.95 12.95 2.75 10.6 2.75 7.5V3.6z"/></svg>`;
@@ -990,7 +1004,7 @@ const sec = (id: string, title: string, body: string): string =>
 
 const PANEL_HTML = `
 <div class="panel enter" data-view="main" role="dialog" aria-label="Tripwire findings" tabindex="-1">
-  <button class="pill" type="button" hidden>${MARK}<span class="p-score"></span><span class="p-dot"></span><span class="p-band"></span></button>
+  <button class="pill" type="button" hidden>${MARK}<span class="p-score"></span><span class="p-dot"></span><span class="p-band"></span>${EXPAND}</button>
   <div class="header">
     ${MARK}
     <span class="name">Tripwire</span>
@@ -1487,8 +1501,11 @@ export function mountPanel(
     minimise();
   });
   refs.pill.addEventListener('click', () => {
-    expand();
+    if (!dragged) expand(); // the press that ends a drag is not a press to open
   });
+  movable(refs.pill);
+  movable(q(shadow, '.header'));
+  window.addEventListener('resize', settle);
   // Automatic shrink waits while the pointer is on the panel, and stops for good once
   // the shopper presses anything or moves focus into it.
   refs.panel.addEventListener('pointerenter', stopAutoMini);
@@ -1537,6 +1554,7 @@ export function mountPanel(
 
   applyContrast(host);
   renderScanning();
+  settle(); // where it was left on this page, before it is first drawn
   enter(refs.panel);
   if (!opts.quiet) refs.panel.focus({ preventScroll: true });
 }
@@ -1632,6 +1650,7 @@ export function minimise(): void {
     if (child !== pill) (child as HTMLElement).inert = true;
   }
   panel.classList.add('mini');
+  settle(); // back to where the buyer put the capsule
   if (hadFocus) pill.focus({ preventScroll: true });
   callbacks?.mini(true);
 }
@@ -1644,6 +1663,7 @@ export function expand(opts: { quiet?: boolean } = {}): void {
   const { panel, pill } = refs;
   for (const child of Array.from(panel.children)) (child as HTMLElement).inert = false;
   panel.classList.remove('mini');
+  settle(); // the whole panel must fit on the screen
   if (!opts.quiet) panel.focus({ preventScroll: true });
   later(() => {
     if (refs && !isMini()) {
@@ -1654,9 +1674,85 @@ export function expand(opts: { quiet?: boolean } = {}): void {
   callbacks?.mini(false);
 }
 
+// ── Moved by hand (Ember, 8 Dec 2026) ────────────────────────────────────────
+// Sir's order: "it should be moveable by mouse". `home` is where the buyer put it, as
+// an offset from its corner (top 16, right 16). What is drawn is `home` held inside the
+// screen for the shape it has now: the capsule sits where it was left, and the panel it
+// opens into slides just far enough to fit, then goes back when it shrinks.
+
+const EDGE = 8;
+const CORNER = 16;
+let home = { x: 0, y: 0 };
+/** Where it is drawn now: a drag starts from here, not from `home`. */
+let drawn = { x: 0, y: 0 };
+let dragged = false;
+
+function settle(): void {
+  if (!refs) return;
+  const { panel, pill } = refs;
+  const mini = isMini();
+  const w = mini ? pill.offsetWidth : panel.offsetWidth;
+  const h = mini ? pill.offsetHeight : panel.offsetHeight;
+  const vw = document.documentElement.clientWidth;
+  const x = Math.min(CORNER - EDGE, Math.max(EDGE + CORNER + w - vw, home.x));
+  const y = Math.max(EDGE - CORNER, Math.min(window.innerHeight - EDGE - CORNER - h, home.y));
+  panel.style.translate = `${String(x)}px ${String(y)}px`;
+  drawn = { x, y };
+  if (panel.classList.contains('drag')) home = drawn;
+}
+
+/** Puts Tripwire where it was left on the page before this one, with no slide. */
+export function placeAt(at: { x: number; y: number }): void {
+  home = at;
+  if (!refs) return;
+  refs.panel.style.transition = 'none';
+  settle();
+  refs.panel.getBoundingClientRect(); // commit, so the move itself is not animated
+  refs.panel.style.transition = '';
+}
+
+/** A handle the panel is dragged by. Four pixels of travel make a press a drag. */
+function movable(handle: HTMLElement): void {
+  let start: { px: number; py: number; x: number; y: number } | null = null;
+  handle.addEventListener('pointerdown', (e) => {
+    const button = (e.target as Element).closest('button');
+    if (e.button !== 0 || (button !== null && button !== handle)) return;
+    // Without this the browser starts a drag of its own on whatever the page has under
+    // the place the press began (a link, an image) once Tripwire has moved off it, and
+    // cancels the pointer. Found by the browser test, over the Demo Shop's cart link.
+    e.preventDefault();
+    start = { px: e.clientX, py: e.clientY, ...drawn };
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!start || !refs) return;
+    const dx = e.clientX - start.px;
+    const dy = e.clientY - start.py;
+    if (!refs.panel.classList.contains('drag')) {
+      if (Math.hypot(dx, dy) < 4) return;
+      refs.panel.classList.add('drag');
+    }
+    home = { x: start.x + dx, y: start.y + dy };
+    settle();
+  });
+  const end = (): void => {
+    start = null;
+    if (!refs?.panel.classList.contains('drag')) return;
+    refs.panel.classList.remove('drag');
+    dragged = true;
+    window.setTimeout(() => {
+      dragged = false;
+    }, 0);
+    callbacks?.moved(home);
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+
 /** Removes everything at once: no animation, no listeners, no timers left. */
 function removeNow(): void {
   clearTimers();
+  window.removeEventListener('resize', settle);
   document.removeEventListener('keydown', onDocumentKey, true);
   refs?.host.remove();
   refs = null;
@@ -1672,6 +1768,7 @@ export function unmountPanel(): void {
   stopKeep = null;
   const hadFocus = document.activeElement === host;
   clearTimers();
+  window.removeEventListener('resize', settle);
   document.removeEventListener('keydown', onDocumentKey, true);
   panel.classList.remove('live');
   panel.classList.add('exit');

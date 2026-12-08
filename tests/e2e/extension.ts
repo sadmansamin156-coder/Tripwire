@@ -80,15 +80,35 @@ export async function stubTrackers(context: BrowserContext): Promise<void> {
   );
 }
 
-/** What a toolbar click does: inject the content script, then ask for a scan. */
-export async function clickToolbar(worker: Worker): Promise<void> {
-  await worker.evaluate(async () => {
+/** What a toolbar click does: inject the content script, then ask for a scan.
+ *  [Ember, 8 Dec 2026] Tripwire now opens as its capsule. Nearly every test reads the
+ *  whole panel, so a click that opens Tripwire also presses the capsule, unless the test
+ *  asks for the capsule itself (`capsule: true`). */
+export async function clickToolbar(
+  worker: Worker,
+  opts: { capsule?: boolean } = {},
+): Promise<void> {
+  await worker.evaluate(async (capsule) => {
     const tabs = await chrome.tabs.query({});
     const tab = tabs[tabs.length - 1];
     if (tab?.id === undefined) throw new Error('no tab');
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+    const target = { tabId: tab.id };
+    await chrome.scripting.executeScript({ target, files: ['content.js'] });
+    const [was] = await chrome.scripting.executeScript({
+      target,
+      func: () => document.querySelector('tripwire-root') !== null,
+    });
     await chrome.tabs.sendMessage(tab.id, { type: 'SCAN_REQUEST' });
-  });
+    if (capsule || was?.result) return;
+    await chrome.scripting.executeScript({
+      target,
+      func: () =>
+        document
+          .querySelector('tripwire-root')
+          ?.shadowRoot?.querySelector<HTMLElement>('.pill')
+          ?.click(),
+    });
+  }, opts.capsule === true);
 }
 
 export async function badgeText(worker: Worker): Promise<string> {

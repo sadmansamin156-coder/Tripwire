@@ -2664,3 +2664,79 @@ test.describe('delivery stated', () => {
     await worker.evaluate(() => chrome.storage.local.remove('checksOff'));
   });
 });
+
+// [Ember, 8 Dec 2026] Sir's order: a click opens Tripwire as its capsule; the capsule
+// moves by mouse, opens to the whole panel, and is found where it was left.
+test.describe('the capsule', () => {
+  test('a click opens the capsule; it is dragged, opened, shrunk and kept in its place', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker, { capsule: true });
+    const p = panel(page);
+    const pill = p.root.locator('.pill');
+    const box = async (): Promise<{ x: number; y: number; width: number; height: number }> => {
+      const b = await pill.boundingBox();
+      if (!b) throw new Error('no capsule');
+      return b;
+    };
+    await expect(p.dialog).toHaveClass(/mini/);
+    await expect(pill.locator('.p-score')).toHaveText(/^\d+$/, { timeout: 30_000 });
+    await expect(pill.locator('.p-open')).toBeVisible();
+    await expect(page.locator('[data-tripwire]')).toHaveCount(0); // no markers while small
+    await page.waitForTimeout(700);
+    const a = await box();
+    expect(a.height).toBeGreaterThanOrEqual(44);
+    expect(Math.round(a.x + a.width)).toBe(1280 - 16);
+
+    // Dragged far past the bottom-left corner: it follows, and stops 8 px from the edges.
+    await page.mouse.move(a.x + 20, a.y + 22);
+    await page.mouse.down();
+    await page.mouse.move(-300, 1200, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const b = await box();
+    expect(Math.round(b.x)).toBe(8);
+    expect(Math.round(b.y + b.height)).toBe(800 - 8);
+    await expect(p.dialog).toHaveClass(/mini/); // the press that ended the drag opened nothing
+
+    // A press opens the whole panel, which slides until all of it is on the screen.
+    await pill.click();
+    await expect(p.dialog).not.toHaveClass(/mini/);
+    await page.waitForTimeout(900);
+    const full = await p.dialog.boundingBox();
+    if (!full) throw new Error('no panel');
+    expect(full.x).toBeGreaterThanOrEqual(8);
+    expect(full.y).toBeGreaterThanOrEqual(8);
+    expect(full.x + full.width).toBeLessThanOrEqual(1280 - 8);
+    expect(full.y + full.height).toBeLessThanOrEqual(800 - 8);
+
+    // The header drags the open panel; a press on its buttons is still a press.
+    const head = await p.root.locator('.header .name').boundingBox();
+    if (!head) throw new Error('no header');
+    await page.mouse.move(head.x + 4, head.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(head.x + 304, head.y - 96, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const moved = await p.dialog.boundingBox();
+    expect(Math.round((moved?.x ?? 0) - full.x)).toBe(300);
+    // Upwards it goes as far as the screen allows: a tall panel stops 8 px from the top.
+    expect(Math.round(moved?.y ?? 0)).toBe(Math.max(8, Math.round(full.y - 100)));
+
+    // Shrunk, the capsule is where the panel was left; the next page finds it there too.
+    await p.root.locator('.shrink').click();
+    await expect(p.dialog).toHaveClass(/mini/);
+    await page.waitForTimeout(900);
+    const c = await box();
+    expect(Math.round(c.x + c.width)).toBe(Math.round((moved?.x ?? 0) + full.width));
+    await page.goto(`${SHOP}/cart.html`);
+    await clickToolbar(worker, { capsule: true });
+    await expect(pill.locator('.p-score')).toHaveText(/^\d+$/, { timeout: 30_000 });
+    await page.waitForTimeout(700);
+    const d = await box();
+    expect(Math.round(d.x + d.width)).toBe(Math.round(c.x + c.width));
+    expect(Math.round(d.y)).toBe(Math.round(c.y));
+  });
+});

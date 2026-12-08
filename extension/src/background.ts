@@ -80,7 +80,7 @@ function setFollow(tabId: number, on: boolean): Promise<void> {
       if (!on && rest.length === 0 && list.length > 0) {
         const all = Object.keys(await chrome.storage.session.get(null));
         await chrome.storage.session.remove(
-          all.filter((k) => k.startsWith('tripwire_') || k === 'beamHosts'),
+          all.filter((k) => k.startsWith('tripwire_') || k === 'beamHosts' || k === 'capsuleAt'),
         );
       }
     })

@@ -74,7 +74,7 @@ Never sent: the full page, the page's address, cookies, anything you typed.
 | Kept | Where | Until |
 | --- | --- | --- |
 | Your settings: `checksOff`, `remember`, `sensitivity`, `showLowConfidence`, `autoScan`, `autoOpen`, `autoPaused` (sites you paused yourself), `domainAge`, `stayMinutes`, `proxyUrl` | This browser (`chrome.storage.local`) | You change them or remove Tripwire |
-| The readings one page is compared with on the next: `tripwire_timers_` (countdowns), `tripwire_prices_` and `tripwire_journey_` (prices along the way), `tripwire_scarcity_` (stock claims), `tripwire_age_` (a site's public records), `beamHosts`, `followTabs` | The browser's memory only (`chrome.storage.session`), never the disk | You press the cross or close the tab; and always when the browser closes |
+| The readings one page is compared with on the next: `tripwire_timers_` (countdowns), `tripwire_prices_` and `tripwire_journey_` (prices along the way), `tripwire_scarcity_` (stock claims), `tripwire_age_` (a site's public records), `beamHosts`, `followTabs`; and where you dragged Tripwire's capsule on the screen (`capsuleAt`) | The browser's memory only (`chrome.storage.session`), never the disk | You press the cross or close the tab; and always when the browser closes |
 
 These readings exist because a trick is often only provable across two pages: a countdown
 that starts again after a reload, a fee that appears at checkout.

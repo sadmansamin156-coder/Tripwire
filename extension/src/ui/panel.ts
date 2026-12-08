@@ -83,6 +83,8 @@ export interface PanelCallbacks {
   mini(on: boolean): void;
   /** [Ember, 1 Dec 2026] Defuse pressed: cover the pressure tricks, or uncover them. */
   defuse(): void;
+  /** [Ember, 8 Dec 2026] The buyer answered "Still there?". */
+  stay(): void;
   /** [Ember, 1 Dec 2026] Stop checking this site automatically. */
   pause(): void;
 }
@@ -778,6 +780,30 @@ ${REPORT_CSS}
 }
 .tinted::after { content: ''; position: absolute; inset: -5px 0; }
 
+/* [Ember, 8 Dec 2026] Sir's order: after five minutes with no movement Tripwire asks
+   once, quietly, and closes itself 30 seconds later. The strip opens under the header
+   by a mask (rule 5); the ring runs down once, with no blinking; Stay is a 44 pt target. */
+.stay {
+  display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+  transition: grid-template-rows var(--tw-dur) var(--tw-ease-out), opacity var(--tw-dur-fast) var(--tw-ease-out), visibility 0s linear var(--tw-dur);
+}
+.stay.on { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+.stay-in { min-height: 0; overflow: hidden; }
+.stay-box {
+  display: flex; align-items: center; gap: var(--tw-s4);
+  margin: var(--tw-s2) var(--tw-s8) var(--tw-s3); padding: var(--tw-s3) var(--tw-s4) var(--tw-s3) var(--tw-s6);
+  min-height: 46px; box-sizing: border-box; border-radius: var(--tw-radius-inner); background: var(--tw-group);
+}
+.stay-ring { flex: none; }
+.stay-ring .track { stroke: var(--tw-fill-2); }
+.stay-ring .arc { stroke: var(--tw-accent); stroke-dashoffset: 0; }
+.stay.on .stay-ring .arc { animation: tw-stay var(--stay, 30s) linear forwards; }
+@keyframes tw-stay { to { stroke-dashoffset: 100; } }
+.stay-text { flex: 1; min-width: 0; font-weight: 500; }
+.stay-n { font-variant-numeric: tabular-nums; }
+.stay-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.stay-btn { flex: none; }
+
 /* Footer */
 .footer {
   position: relative; display: flex; align-items: center; justify-content: space-between;
@@ -883,6 +909,8 @@ ${REPORT_CSS}
   .pill:active, .shrink:active { transform: none; opacity: 0.7; }
   .ph.leave { filter: none; transition: opacity var(--tw-dur-fast) linear; }
   .row:active, .close:active, .text-btn:active, .tinted:active, .brief-row:active { transform: none; opacity: 0.7; }
+  .stay, .stay.on { transition: opacity var(--tw-dur-fast) linear; }
+  .stay.on .stay-ring .arc { animation: none; }
   .ph::after, .ring.waiting::after, .reject .row.watch::after, .doc.writing::after { animation: none; display: none; }
   .rescan.busy .g-arrow { animation: none; opacity: 0.45; }
   .panel:has(.ring.waiting)::before { animation: none; }
@@ -955,6 +983,12 @@ const PANEL_HTML = `
     <button class="shrink" type="button" aria-label="Shrink Tripwire">${SHRINK}</button>
     <button class="close" type="button" aria-label="Close Tripwire">${CLOSE}</button>
   </div>
+  <div class="stay"><div class="stay-in"><div class="stay-box">
+    <svg class="stay-ring" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8" fill="none" stroke-width="2"/><circle class="arc" cx="10" cy="10" r="8" fill="none" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" transform="rotate(-90 10 10)"/></svg>
+    <span class="stay-text" aria-hidden="true">Still there? Closing in <span class="stay-n">30</span> s</span>
+    <span class="stay-sr" role="status"></span>
+    <button class="tinted stay-btn" type="button">Stay</button>
+  </div></div></div>
   <div class="score">
     <div class="ring waiting" role="img">
       <svg viewBox="0 0 104 104" width="104" height="104" aria-hidden="true">
@@ -1430,6 +1464,7 @@ export function mountPanel(
   };
   refs.domain.textContent = location.hostname.replace(/^www\./, '');
   q(shadow, '.close').addEventListener('click', () => callbacks?.close());
+  q(shadow, '.stay-btn').addEventListener('click', () => callbacks?.stay());
   q(shadow, '.shrink').addEventListener('click', () => {
     minimise();
   });
@@ -2109,6 +2144,22 @@ const briefRows = new Map<BriefRow['key'], HTMLButtonElement>();
  *  answered, Reject was pressed) nothing is rebuilt, so nothing flickers. `null` shows
  *  three skeletons while the page is read. */
 /** The points to check before paying. Text only, set as text: never markup. */
+/** [Ember, 8 Dec 2026] "Still there?": the seconds left before Tripwire closes itself,
+ *  or null when the buyer moved or pressed Stay. Said once to a screen reader. */
+export function showStay(seconds: number | null): void {
+  if (!refs) return;
+  const box = q(refs.panel, '.stay');
+  const on = seconds !== null;
+  if (on && !box.classList.contains('on')) {
+    box.style.setProperty('--stay', `${String(seconds)}s`);
+    q(box, '.stay-sr').textContent =
+      `Still there? Tripwire closes in ${String(seconds)} seconds. Press Stay to keep it open.`;
+  }
+  if (!on) q(box, '.stay-sr').textContent = '';
+  else q(box, '.stay-n').textContent = String(seconds);
+  box.classList.toggle('on', on);
+}
+
 function renderTodo(points: string[]): void {
   if (!refs) return;
   refs.todo.hidden = points.length === 0;

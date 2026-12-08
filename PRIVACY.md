@@ -20,6 +20,9 @@ your device are your own settings. Nothing you type into a form is read.
 3. **It asks IBM Granite about the suspect lines only.** See "What is sent" below.
 4. **It shows you the result.** That is the end of it. Close the panel with the cross, or
    close the tab, and Tripwire stops; the readings it held for that visit are cleared.
+5. **It closes itself if you go away.** After five minutes with no movement (two or
+   fifteen, if you choose) it asks once, "Still there?", and 30 seconds later it closes
+   and stops, exactly as the cross does.
 
 ## What is never read
 
@@ -28,6 +31,12 @@ your device are your own settings. Nothing you type into a form is read.
   words on buttons (`<input type="submit">` and the like). One function,
   `buttonValue` in `extension/src/visibility.ts`, is the only place a field's value is
   read, and a test keeps it that way.
+- **What you do with the pointer or the keyboard.** To close itself when you are away,
+  Tripwire notices *that* the pointer moved or pressed, the wheel turned or the screen was
+  touched; it does not read where, on what, or which. Keys are not listened to at all. One
+  number is held in the page's memory, the time of the last movement, and it goes when the
+  panel closes. The code is `extension/src/presence.ts`, and a test keeps it from reading
+  anything from a movement.
 - **Cookies, browsing history, other tabs, network traffic.** Tripwire has no permission
   to see them.
 
@@ -64,7 +73,7 @@ Never sent: the full page, the page's address, cookies, anything you typed.
 
 | Kept | Where | Until |
 | --- | --- | --- |
-| Your settings: `checksOff`, `remember`, `sensitivity`, `showLowConfidence`, `autoScan`, `autoOpen`, `autoPaused` (sites you paused yourself), `domainAge`, `proxyUrl` | This browser (`chrome.storage.local`) | You change them or remove Tripwire |
+| Your settings: `checksOff`, `remember`, `sensitivity`, `showLowConfidence`, `autoScan`, `autoOpen`, `autoPaused` (sites you paused yourself), `domainAge`, `stayMinutes`, `proxyUrl` | This browser (`chrome.storage.local`) | You change them or remove Tripwire |
 | The readings one page is compared with on the next: `tripwire_timers_` (countdowns), `tripwire_prices_` and `tripwire_journey_` (prices along the way), `tripwire_scarcity_` (stock claims), `tripwire_age_` (a site's public records), `beamHosts`, `followTabs` | The browser's memory only (`chrome.storage.session`), never the disk | You press the cross or close the tab; and always when the browser closes |
 
 These readings exist because a trick is often only provable across two pages: a countdown
@@ -105,7 +114,7 @@ crash reporting or advertising.
 
 ## Your controls
 
-- **The cross** ends the check on that tab.
+- **The cross** ends the check on that tab. So does being away: Settings, "Staying open" sets how long.
 - **Settings, Memory:** "Remember across visits" (off by default) and "Forget".
 - **Settings, every check:** each can be switched off, and a check that is off is not run.
 - **Removing the extension** removes everything it saved.

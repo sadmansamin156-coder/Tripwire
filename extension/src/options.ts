@@ -206,7 +206,11 @@ void loadAuto();
 
 // [Ember, 1 Dec 2026] Segmented controls: sensitivity, and when an automatic check opens
 // the full panel. Arrow keys move the choice, as in a native radio group.
-const DEFAULTS: Record<string, string> = { sensitivity: 'balanced', autoOpen: 'found' };
+const DEFAULTS: Record<string, string> = {
+  sensitivity: 'balanced',
+  autoOpen: 'found',
+  stayMinutes: '5',
+};
 
 function choose(seg: HTMLElement, value: string): void {
   const options = Array.from(seg.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
@@ -222,7 +226,12 @@ function choose(seg: HTMLElement, value: string): void {
 }
 
 async function loadSegs(): Promise<void> {
-  const stored = await chrome.storage.local.get(['sensitivity', 'showLowConfidence', 'autoOpen']);
+  const stored = await chrome.storage.local.get([
+    'sensitivity',
+    'showLowConfidence',
+    'autoOpen',
+    'stayMinutes',
+  ]);
   for (const seg of document.querySelectorAll<HTMLElement>('.seg')) {
     const key = seg.dataset.key ?? '';
     let value = typeof stored[key] === 'string' ? stored[key] : (DEFAULTS[key] ?? '');

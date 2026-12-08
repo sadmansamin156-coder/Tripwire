@@ -64,7 +64,7 @@ describe('the policy names what the code uses', () => {
     const named = [...all.matchAll(/(?:FOLLOW_KEY|PAUSED_KEY|OPEN_KEY) = '(\w+)'/g)].map(
       (m) => m[1] ?? '',
     );
-    for (const k of new Set([...written, ...named, 'autoOpen', 'domainAge']))
+    for (const k of new Set([...written, ...named, 'autoOpen', 'domainAge', 'stayMinutes']))
       expect(policy, k).toContain(`\`${k}\``);
   });
 

@@ -68,6 +68,7 @@ import { classify, redact } from './classify.js';
 import { prepareCandidates } from './candidates.js';
 import { isShown } from './visibility.js';
 import { checksOffFrom } from './settings.js';
+import { stayMs, watchPresence, type Presence } from './presence.js';
 import { merge, scoreParts } from './merge.js';
 import {
   liftHighlight,
@@ -91,6 +92,7 @@ import {
   BAND_LABEL,
   bandLabel,
   renderResults,
+  showStay,
   renderScanning,
   revealSafety,
   setPausable,
@@ -246,17 +248,24 @@ function open(quiet: boolean): void {
         else render(false);
       },
       defuse: toggleDefuse,
+      stay: () => presence?.stay(),
       pause: () => void pauseSite(),
     },
     { quiet, pausable: autoOn },
   );
   onMarkerHover(highlightRow);
+  // [Ember, 8 Dec 2026] No movement for the time set, and Tripwire ends its own work,
+  // exactly as the cross does: it stops following and this visit's readings go.
+  presence?.stop();
+  presence = watchPresence(() => idleMs, showStay, userClose);
   // An automatic check starts as the pill and opens only if it finds something.
   if (quiet) minimise();
   void run(false);
 }
 
 function close(): void {
+  presence?.stop();
+  presence = null;
   autoRun = false;
   disarmGuard();
   defused = false;
@@ -288,6 +297,9 @@ const RANK: Record<Finding['band'], number> = { high: 2, medium: 1, low: 0 };
 const FLOOR: Record<Sensitivity, number> = { strict: 2, balanced: 1, all: 0 };
 /** Automatic checks are on: the header offers to stop them on this site. */
 let autoOn = false;
+/** [Ember, 8 Dec 2026] How long Tripwire stays with no movement from the buyer. */
+let idleMs = stayMs(undefined);
+let presence: Presence | null = null;
 
 function readSensitivity(stored: Record<string, unknown>): Sensitivity {
   const s = stored.sensitivity;
@@ -303,11 +315,13 @@ async function readSettings(): Promise<void> {
       'checksOff',
       'remember',
       'autoScan',
+      'stayMinutes',
     ]);
     sensitivity = readSensitivity(stored);
     showLow = sensitivity === 'all';
     checksOff = checksOffFrom(stored);
     autoOn = stored.autoScan === true;
+    idleMs = stayMs(stored.stayMinutes);
   } catch {
     sensitivity = 'balanced';
     showLow = false;

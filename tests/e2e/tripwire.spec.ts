@@ -971,6 +971,77 @@ test.describe('brief', () => {
     await other.close();
   });
 
+  // [Ember, 8 Dec 2026] Sir's order: with nobody there, Tripwire asks once and then ends
+  // its own work. Set to one minute here: it asks at 30 seconds and closes at 60.
+  test('away: it asks "Still there?", Stay keeps it, and then it closes itself and clears up', async ({
+    page,
+    worker,
+  }) => {
+    test.setTimeout(180_000);
+    await worker.evaluate(() => chrome.storage.local.set({ stayMinutes: '1' }));
+    await page.goto(`${SHOP}/product.html`);
+    await worker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      const tab = tabs[tabs.length - 1];
+      (chrome.action.onClicked as unknown as { dispatch: (t: unknown) => void }).dispatch(tab);
+    });
+    await waitForFinal(page);
+    const root = page.locator('tripwire-root');
+    const stay = root.locator('.stay');
+    await expect(stay).not.toHaveClass(/\bon\b/);
+    await expect(root.locator('.stay-btn')).toBeHidden();
+    // Nobody moves: the question comes with 30 seconds left, and counts down.
+    await expect(stay).toHaveClass(/\bon\b/, { timeout: 45_000 });
+    await expect(root.locator('.stay-text')).toHaveText(/^Still there\? Closing in \d+ s$/);
+    await expect(root.locator('.stay-sr')).toHaveText(
+      /^Still there\? Tripwire closes in \d+ seconds\. Press Stay to keep it open\.$/,
+    );
+    const first = Number(await root.locator('.stay-n').textContent());
+    await expect
+      .poll(async () => Number(await root.locator('.stay-n').textContent()))
+      .toBeLessThan(first);
+    await page.waitForTimeout(400); // the strip has opened
+    expect(await hitBox(page, 'tripwire-root', '.stay-btn')).toBeGreaterThanOrEqual(42);
+    await page.screenshot({ path: `test-results/stay-${test.info().project.name}.png` });
+    // Stay: the question goes at once and the panel is still there.
+    const pressed = Date.now();
+    await root.locator('.stay-btn').click();
+    await expect(stay).not.toHaveClass(/\bon\b/);
+    expect(Date.now() - pressed).toBeLessThan(1500);
+    await expect(root.locator('.panel')).toBeVisible();
+    // Nobody moves again: asked, then closed, then nothing left behind.
+    await expect(stay).toHaveClass(/\bon\b/, { timeout: 45_000 });
+    await expect(root).toHaveCount(0, { timeout: 45_000 });
+    await expect
+      .poll(() =>
+        worker.evaluate(async () => {
+          const s = await chrome.storage.session.get(null);
+          return Object.keys(s).filter(
+            (k) =>
+              k.startsWith('tripwire_') ||
+              k === 'beamHosts' ||
+              (k === 'followTabs' && (s[k] as unknown[]).length > 0),
+          );
+        }),
+      )
+      .toEqual([]);
+    // It does not come back on the next page.
+    await page.goto(`${SHOP}/cart.html`);
+    await page.waitForTimeout(1500);
+    await expect(root).toHaveCount(0);
+    // The setting: three choices, five minutes as installed.
+    await worker.evaluate(() => chrome.storage.local.remove('stayMinutes'));
+    await page.goto(`chrome-extension://${new URL(worker.url()).host}/options.html`);
+    const seg = page.locator('#stay [role="radio"]');
+    await expect(seg).toHaveText(['2 minutes', '5 minutes', '15 minutes']);
+    await expect(seg.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await seg.nth(2).click();
+    expect(await worker.evaluate(() => chrome.storage.local.get('stayMinutes'))).toEqual({
+      stayMinutes: '15',
+    });
+    expect(await hitBox(page, null, '#stay [data-value="2"]')).toBeGreaterThanOrEqual(42);
+  });
+
   // [Ember, 8 Dec 2026] Sir's order: points to check before paying, on every page of the
   // site; none where there is nothing to check.
   test('before you buy: the cart and the checkout list what to check; a page with nothing to check does not', async ({
@@ -1480,8 +1551,13 @@ test.describe('site controls', () => {
     await expect(p.rows.first()).toBeVisible({ timeout: 30_000 });
     const pause = p.root.locator('.pause');
     await expect(pause).toBeVisible();
+    // [Ember, 8 Dec 2026] Measured once the panel has finished opening: while its mask is
+    // still drawing back, a point under the mask is not the button's yet (a race in this
+    // test that a busy machine loses; it failed twice in whole-suite runs, never alone).
     for (const sel of ['.pause', '.shrink', '.close'])
-      expect(await hitBox(page, 'tripwire-root', sel), sel).toBeGreaterThanOrEqual(42);
+      await expect
+        .poll(() => hitBox(page, 'tripwire-root', sel), { message: sel })
+        .toBeGreaterThanOrEqual(42);
     await pause.click();
     await expect(page.locator('tripwire-root')).toHaveCount(0);
     expect(await worker.evaluate(() => chrome.storage.local.get('autoPaused'))).toEqual({

@@ -2768,6 +2768,56 @@ test.describe('the capsule', () => {
   });
 });
 
+// [Ember, 8 Dec 2026] The capsule by keyboard: arrows move it, Enter opens it, Escape
+// closes Tripwire. The place is kept as a drag's is.
+test.describe('the capsule by keyboard', () => {
+  test('arrows move it inside the screen, Enter opens it, Escape closes Tripwire', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await clickToolbar(worker, { capsule: true });
+    const p = panel(page);
+    const pill = p.root.locator('.pill');
+    await expect(pill.locator('.p-score')).toHaveText(/^\d+$/, { timeout: 30_000 });
+    await page.waitForTimeout(700);
+    const box = async (): Promise<{ x: number; y: number; width: number; height: number }> => {
+      const b = await pill.boundingBox();
+      if (!b) throw new Error('no capsule');
+      return b;
+    };
+    const settle = (): Promise<void> => page.waitForTimeout(450);
+    const a = await box();
+    await pill.focus();
+    await page.keyboard.press('ArrowLeft');
+    await settle();
+    const b = await box();
+    expect(Math.round(b.x - a.x)).toBe(-16);
+    expect(Math.round(b.y - a.y)).toBe(0);
+    await page.keyboard.press('Shift+ArrowDown');
+    await settle();
+    const c = await box();
+    expect(Math.round(c.y - b.y)).toBe(64);
+    // Held inside the screen: however often Right is pressed, it stops 8 px from the edge.
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight');
+    await settle();
+    const d = await box();
+    expect(Math.round(d.x + d.width)).toBe(1280 - 8);
+    // The place is kept for the visit, as after a drag.
+    const kept = await worker.evaluate(() => chrome.storage.session.get('capsuleAt'));
+    expect(kept.capsuleAt).toMatchObject({ y: expect.any(Number), x: expect.any(Number) });
+    // The page did not scroll under the arrow keys.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.keyboard.press('Enter');
+    await expect(p.dialog).not.toHaveClass(/mini/);
+    await p.root.locator('.shrink').click();
+    await expect(p.dialog).toHaveClass(/mini/);
+    await pill.focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('tripwire-root')).toHaveCount(0);
+  });
+});
+
 // [Ember, 8 Dec 2026] The streaming check, on the two Demo Stream pages.
 test.describe('stream', () => {
   test('the free page: every trick found, "Before you watch", one press to each place', async ({

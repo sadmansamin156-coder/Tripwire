@@ -115,6 +115,15 @@ The panel lives in a closed Shadow DOM, so no site's styles can reach it. It fol
 
 **Permissions:** `activeTab`, `scripting` and `storage`. Tripwire never runs until you click it, unless you turn on "Scan pages as they open" in Settings; the browser then asks once for permission to read web pages.
 
+## How the Trust Score is worked out
+
+One number out of 100, the same rule on every kind of page. A test (`tests/scoring.test.ts`) reads this section and fails if the code stops matching it.
+
+- **Areas.** The score is the plain average of every area the page has: Site, Trackers, Pressure (called Player on a page to watch), Price, Reviews, Delivery. An area the page does not have, or one you switched off, is left out; it is never counted as 100.
+- **What an area scores.** Clear: 100. A note: 75. A warning: 40. Pressure and Price score finer than that: 100 less a sum for each trick found, by its kind and how sure Tripwire is.
+- **The ceiling.** Any trick shown, or a warning in any area, holds the score at 79 or below, however clean the other areas are.
+- **The words.** 100 with nothing found: "All clear". 80 to 99: "Mostly clear". 50 to 79: "Some concerns". Below 50: "Serious concerns".
+
 ## Privacy
 
 Tripwire collects nothing: no account, no analytics, no server of ours. The extension talks to one address, the proxy on your own computer. The full policy, with every permission, service and stored key, is in [PRIVACY.md](PRIVACY.md); a test holds it to the code.

@@ -1049,7 +1049,7 @@ const sec = (id: string, title: string, body: string): string =>
 
 const PANEL_HTML = `
 <div class="panel enter" data-view="main" role="dialog" aria-label="Tripwire findings" tabindex="-1">
-  <button class="pill" type="button" hidden>${MARK}<span class="p-score"></span><span class="p-dot"></span><span class="p-band"></span>${EXPAND}</button>
+  <button class="pill" type="button" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" hidden>${MARK}<span class="p-score"></span><span class="p-dot"></span><span class="p-band"></span>${EXPAND}</button>
   <div class="header">
     ${MARK}
     <span class="name">Tripwire</span>
@@ -1381,7 +1381,29 @@ function focusables(): HTMLElement[] {
   );
 }
 
+/** [Ember, 8 Dec 2026] The capsule by keyboard: with focus on it, the arrow keys move it
+ *  16 px (64 with Shift), held inside the screen as a drag is, and the place is kept as
+ *  a drag's is. Enter and Space open it (it is a button); Escape closes Tripwire. */
+function movePill(e: KeyboardEvent): boolean {
+  const step = e.shiftKey ? 64 : 16;
+  const by: Record<string, [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  };
+  const d = by[e.key];
+  if (!d || !refs || !isMini() || e.target !== refs.pill) return false;
+  e.preventDefault();
+  home = { x: drawn.x + d[0], y: drawn.y + d[1] };
+  settle();
+  home = drawn; // what the screen allowed, so the next press starts from what is seen
+  callbacks?.moved(home);
+  return true;
+}
+
 function onPanelKey(e: KeyboardEvent): void {
+  if (movePill(e)) return;
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();

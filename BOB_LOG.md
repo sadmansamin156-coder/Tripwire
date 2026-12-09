@@ -501,3 +501,7 @@ npm run e2e        → 84 passed
   - **Gemini's "fix the flaky test": no change made.** Two whole-suite runs with nothing else running both passed in full; the earlier failure was load from unit tests run beside the suite.
   - Proof: lint and typecheck clean; **585 unit tests**. The whole end-to-end suite once, alone: **139 passed, none failed** (one new: the capsule by keyboard). 
   - Not tested: a screen reader's reading of the capsule; Brave; Safari; real Chrome by hand for the keys.
+- **Sir's screenshot, 8 Dec: an error on Tripwire's card** (`background.ts`, tests). Written by Ember.
+  - "Failed to inject content script: Cannot access a chrome:// URL": Tripwire had been clicked on chrome://extensions itself. No extension may read the browser's own pages or the Web Store; Tripwire logged that as an error, and Chrome put an "Errors" button on its card. Now that case logs nothing: the toolbar shows a grey dash on that tab and its tooltip reads "Tripwire cannot check this page: it is one of the browser's own." Any other failure to start is still logged.
+  - Proof: 585 unit tests; a browser test fires the toolbar click on chrome://version and finds the dash, the tooltip and no error; the capsule, product and following tests passed on this build. The whole suite was not run again for this one change.
+  - Not tested: the Web Store page and a PDF by hand. The old error stays listed on the card until "Clear all" is pressed.

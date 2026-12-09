@@ -126,6 +126,23 @@ chrome.action.onClicked.addListener((tab) => {
       void chrome.tabs.sendMessage(tabId, { type: 'SCAN_REQUEST' } satisfies ExtensionMessage);
     })
     .catch((err: unknown) => {
+      // [Ember, 8 Dec 2026] Sir's screenshot: clicked on chrome://extensions, Tripwire
+      // logged an error and its card grew an "Errors" button. The browser's own pages,
+      // the Web Store and the like cannot be read by any extension: that is not a fault.
+      // The toolbar says so, quietly, and nothing is logged.
+      if (
+        /cannot access|cannot be scripted|extensions gallery|chrome:\/\/|edge:\/\//i.test(
+          String(err),
+        )
+      ) {
+        void chrome.action.setBadgeBackgroundColor({ tabId, color: '#8E8E93' });
+        void chrome.action.setBadgeText({ tabId, text: '–' });
+        void chrome.action.setTitle({
+          tabId,
+          title: "Tripwire cannot check this page: it is one of the browser's own.",
+        });
+        return;
+      }
       console.error('[Tripwire background] Failed to inject content script:', err);
     });
 });

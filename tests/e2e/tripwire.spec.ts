@@ -2818,6 +2818,32 @@ test.describe('the capsule by keyboard', () => {
   });
 });
 
+// [Ember, 8 Dec 2026] Sir's screenshot: a click on chrome://extensions left an error on
+// Tripwire's card. One of the browser's own pages is not a fault: no error, a quiet sign.
+test.describe('a page no extension may read', () => {
+  test('a click there logs no error and the toolbar says why', async ({ page, worker }) => {
+    const errors: string[] = [];
+    worker.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await page.goto('chrome://version');
+    const title = await worker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      const tab = tabs[tabs.length - 1];
+      if (!tab?.id) throw new Error('no tab');
+      (chrome.action.onClicked as unknown as { dispatch(t: chrome.tabs.Tab): void }).dispatch(tab);
+      await new Promise((r) => setTimeout(r, 800));
+      return {
+        badge: await chrome.action.getBadgeText({ tabId: tab.id }),
+        title: await chrome.action.getTitle({ tabId: tab.id }),
+      };
+    });
+    expect(title.badge).toBe('–');
+    expect(title.title).toContain('cannot check this page');
+    expect(errors).toEqual([]);
+  });
+});
+
 // [Ember, 8 Dec 2026] The streaming check, on the two Demo Stream pages.
 test.describe('stream', () => {
   test('the free page: every trick found, "Before you watch", one press to each place', async ({

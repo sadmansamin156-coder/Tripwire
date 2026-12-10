@@ -419,7 +419,8 @@ const SHORTENERS = new Set([
   'linkvertise.com',
 ]);
 
-/** The other sites this page's shown links lead to, most linked first, at most eight. */
+/** The other sites this page's shown links lead to, most linked first.
+ *  [Ember, 10 Dec 2026] Audit: no cap here; a cut at eight hid a ninth site's short link. */
 export function outboundLinks(
   doc: Document,
   pageHost: string,
@@ -435,8 +436,7 @@ export function outboundLinks(
   }
   return [...sites]
     .map(([domain, els]) => ({ domain, count: els.length, els }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 8);
+    .sort((a, b) => b.count - a.count);
 }
 
 /** Two notes on a streaming page: links beside the player (within 400 px above or

@@ -1403,6 +1403,9 @@ function movePill(e: KeyboardEvent): boolean {
 }
 
 function onPanelKey(e: KeyboardEvent): void {
+  // [Ember, 10 Dec 2026] Audit: someone working the panel by keyboard is there. Only keys
+  // pressed inside Tripwire's own panel count; the page's keys are still never heard.
+  callbacks?.stay();
   if (movePill(e)) return;
   if (e.key === 'Escape') {
     e.preventDefault();

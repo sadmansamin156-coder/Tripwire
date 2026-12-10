@@ -265,7 +265,10 @@ const server = http.createServer((req, res) => {
     });
 });
 
-server.listen(PORT, () => {
+// [Ember, 10 Dec 2026] This computer only: on all addresses, anyone on the same Wi-Fi could
+// send it work (the Origin header is easy to forge outside a browser). Windows Chrome
+// still reaches it under WSL's mirrored networking (checked with curl.exe, 10 Dec).
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`[Tripwire proxy] Listening on port ${String(PORT)}`);
 });
 

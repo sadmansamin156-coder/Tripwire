@@ -472,6 +472,15 @@ describe('stream – where the links go', () => {
     });
     expect(note?.els).toHaveLength(3);
   });
+
+  // [Ember, 10 Dec 2026] Audit: the list of sites was cut at eight before this note
+  // looked, so a short link on a page with many other sites went unsaid.
+  it('a short link is named on a page that links to nine other sites', () => {
+    const many = Array.from({ length: 8 }, (_, i) => link(`ads${String(i)}.example`, 3)).join('');
+    page('Watch', `${many}${link('bit.ly')}`);
+    const notes = linkNotes(document, null, 'kumo.example', shown, boxOf);
+    expect(notes.map((n) => n.id)).toEqual(['site-shortener']);
+  });
 });
 
 // Live test, Netflix and Disney+: a front page with no player and few links.

@@ -192,3 +192,25 @@ describe("the shop's policy links", () => {
     expect(policyLinks(document, shown)).toEqual({});
   });
 });
+
+// [Ember, 10 Dec 2026] Audit: prices in two currencies are not weighed by the bare number.
+describe('a listing in two currencies', () => {
+  it('compares only the items in the most common one', () => {
+    const card = (name: string, price: string): string =>
+      `<li class="p"><h3>${name}</h3><span>${price}</span><a href="/x">View</a></li>`;
+    document.body.innerHTML = `<ul>${[
+      card('Kettle one', '$45.00'),
+      card('Kettle two', '$60.00'),
+      card('Kettle three', '$52.00'),
+      card('Kettle four', '$70.00'),
+      card('Import kettle', '£40.00'),
+    ].join('')}</ul>`;
+    const shelf = readShelf(document, shown);
+    expect(shelf?.items.map((i) => i.name)).toEqual([
+      'Kettle one',
+      'Kettle two',
+      'Kettle three',
+      'Kettle four',
+    ]);
+  });
+});

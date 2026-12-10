@@ -126,7 +126,13 @@ export function readShelf(doc: Document, shown: (el: Element) => boolean): Shelf
     const key = `${c.el.tagName}.${c.el.className}`;
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
-  const items = [...groups.values()].sort((a, b) => b.length - a.length)[0] ?? [];
+  const largest = [...groups.values()].sort((a, b) => b.length - a.length)[0] ?? [];
+  // [Ember, 10 Dec 2026] Audit: £40 and $45 are not compared by the bare number. Only the
+  // items in the shelf's most common currency are weighed against each other.
+  const bySymbol = new Map<string, number>();
+  for (const c of largest) bySymbol.set(c.price.symbol, (bySymbol.get(c.price.symbol) ?? 0) + 1);
+  const symbol = [...bySymbol].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const items = largest.filter((c) => c.price.symbol === symbol);
   if (items.length < MIN_ITEMS) return null;
   const sort = sortControl(doc, shown);
   return { items, sort: sort?.el ?? null, sortedBy: sort?.by ?? null };

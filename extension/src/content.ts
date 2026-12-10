@@ -205,7 +205,13 @@ if (!window.__tripwireInjected) {
   chrome.runtime.onMessage.addListener((message: ExtensionMessage) => {
     if (message.type === 'SCAN_REQUEST') toggle();
     // [Ember, 8 Dec 2026] The tab is followed: this page opens the panel by itself.
-    if (message.type === 'FOLLOW_OPEN' && !isPanelOpen()) open(false);
+    // [Ember, 10 Dec 2026] Audit: a shop that changes page without loading a new one kept
+    // the open panel on the last page's result. An open panel checks this address now
+    // (a page already checked is shown from memory, at once).
+    if (message.type === 'FOLLOW_OPEN') {
+      if (!isPanelOpen()) open(false);
+      else if (location.href !== scannedUrl) void run(false);
+    }
   });
   // After the whole module has run: startAuto uses values declared further down.
   if (window.__tripwireAuto) queueMicrotask(startAuto);
@@ -453,9 +459,13 @@ function productPrice(isShop: boolean): number | null {
   return shownPrice(document);
 }
 
+/** [Ember, 10 Dec 2026] The address the panel's last check was for. */
+let scannedUrl = '';
+
 async function run(force: boolean): Promise<void> {
   const token = ++scanToken;
   const url = location.href;
+  scannedUrl = url;
   const live = (): boolean => token === scanToken && isPanelOpen();
 
   await readSettings();

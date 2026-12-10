@@ -995,13 +995,45 @@ test.describe('brief', () => {
     await other.close();
   });
 
+  // [Ember, 10 Dec 2026] Audit: a shop that changes page without loading a new one. The
+  // followed tab's open panel checks the new address instead of keeping the last result.
+  test('a followed tab checks a page the shop changed to without loading', async ({
+    page,
+    worker,
+  }) => {
+    await page.goto(`${SHOP}/product.html`);
+    await worker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      const tab = tabs[tabs.length - 1];
+      (chrome.action.onClicked as unknown as { dispatch: (t: unknown) => void }).dispatch(tab);
+    });
+    await waitForFinal(page);
+    await panel(page).root.locator('.pill').click();
+    await expect(panel(page).dialog).not.toHaveClass(/mini/);
+    const before = await panel(page).live.textContent();
+    // The page becomes the cart in place, as a single-page shop does it. Chrome itself
+    // reports the new address to the follower: nothing is faked here.
+    await page.evaluate(async () => {
+      const html = await (await fetch('/cart.html')).text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      document.title = doc.title;
+      for (const el of Array.from(document.body.children))
+        if (el.tagName !== 'TRIPWIRE-ROOT') el.remove();
+      document.body.prepend(...Array.from(doc.body.children));
+      history.pushState(null, '', '/cart.html');
+    });
+    await expect(panel(page).live).not.toHaveText(before ?? '', { timeout: 15_000 });
+    await waitForFinal(page);
+    await expect(panel(page).live).toHaveText(/^Scan complete: \d+ findings?/);
+  });
+
   // [Ember, 8 Dec 2026] Sir's order: with nobody there, Tripwire asks once and then ends
   // its own work. Set to one minute here: it asks at 30 seconds and closes at 60.
   test('away: it asks "Still there?", Stay keeps it, and then it closes itself and clears up', async ({
     page,
     worker,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     await worker.evaluate(() => chrome.storage.local.set({ stayMinutes: '1' }));
     await page.goto(`${SHOP}/product.html`);
     await worker.evaluate(async () => {
@@ -1035,6 +1067,12 @@ test.describe('brief', () => {
     await root.locator('.stay-btn').click();
     await expect(stay).not.toHaveClass(/\bon\b/);
     expect(Date.now() - pressed).toBeLessThan(1500);
+    await expect(root.locator('.panel')).toBeVisible();
+    // [Ember, 10 Dec 2026] Audit: a key pressed inside the panel is someone there too.
+    await expect(stay).toHaveClass(/\bon\b/, { timeout: 45_000 });
+    await root.locator('.stay-btn').focus();
+    await page.keyboard.press('Shift');
+    await expect(stay).not.toHaveClass(/\bon\b/);
     await expect(root.locator('.panel')).toBeVisible();
     // Nobody moves again: asked, then closed, then nothing left behind.
     await expect(stay).toHaveClass(/\bon\b/, { timeout: 45_000 });

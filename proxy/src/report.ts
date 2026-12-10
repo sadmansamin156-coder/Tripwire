@@ -14,21 +14,25 @@ export const ReportRequestSchema = z.object({
   facts: z.array(z.string().min(1).max(300)).min(1).max(15),
 });
 
+// [Ember, 10 Dec 2026] One to four sentences: asked for three on a single fact,
+// Granite filled the room with guesses.
 export const REPORT_SYSTEM = `\
 You write the summary paragraph of a shopper's report about a shopping website,
 for a consumer-protection body. You are given facts that a browser extension measured.
 
 Rules:
-- Three or four sentences, at most 90 words, plain British English, first person
+- One to four sentences, at most 90 words, plain British English, first person
   ("I visited the website...").
 - Use only the facts given. Do not add numbers, dates, names or claims of your own.
 - Call the site "the website". Never name a company.
+- Say each fact once, then stop. Do not add what it means or what it may lead to.
 - Describe what was seen. Do not say anything was illegal, unlawful, a breach, a
   violation, fraud or a scam, and do not guess anyone's intent.
 - No greeting, no sign-off, no headings, no lists. Plain text only.`;
 
+// [Ember, 10 Dec 2026] "covertly" is a guess at intent too.
 export const LEGAL_WORDS =
-  /\b(illegal\w*|unlawful\w*|breach\w*|violat\w*|fraud\w*|scam\w*|criminal\w*|deliberately|intentionally|lie[sd]?|lying)\b/i;
+  /\b(illegal\w*|unlawful\w*|breach\w*|violat\w*|covert\w*|fraud\w*|scam\w*|criminal\w*|deliberately|intentionally|lie[sd]?|lying)\b/i;
 
 /** [Ember, 6 Dec 2026] Every number in the text comes from the facts: Granite may not
  *  invent one. Shared with the verdict sentence. */

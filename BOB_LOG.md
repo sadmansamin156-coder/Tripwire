@@ -528,3 +528,12 @@ npm run e2e        → 84 passed
 - Proof: the page shows 67% complete with those sections saved. The PDF has 12 pages; every slide was rendered and looked at.
 - Not done: the video link, the certificate and Publish are Samin's.
 - Found, not fixed: two hidden fees carry the same measured sentence, so the report sends it to Granite twice. In the demo video Granite's summary then speaks of "another item", which was never measured.
+
+## Ember: the report said "another item", 10 Dec
+
+[Ember, 10 Dec 2026] Fixes the fault noted above.
+
+- Cause: two added fees carry one measured sentence, and the report sent it to Granite twice. Asked for three or four sentences on one fact, Granite also filled the room with guesses.
+- Built: each fact is sent once (`extension/src/report.ts`); the instruction asks for one to four sentences with no consequences; "covertly" is refused (`proxy/src/report.ts`); one unit test.
+- Proof: lint and typecheck clean; 589 unit tests and 141 browser tests pass (full suite run alone, 12.9 m). Real local Granite, three runs: one sentence, the two prices and the added fee. The demo video was recorded again (170.00 s) and its report frame read.
+- Not tested: reports with several different findings against real Granite since the instruction changed; the watsonx backend.

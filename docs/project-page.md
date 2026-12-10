@@ -47,7 +47,7 @@ In this step: the shopper clicks Tripwire's toolbar button. A panel opens at onc
 In this step: deterministic checks look for every known pattern on screen and prove what they can. A timer is read twice, before and after a reload; prices are compared across pages and variants; button sizes and text contrast are measured; tracker requests are listed as they load.
 
 **Step 3: Granite judges**
-In this step: each short suspect snippet, with its measurements, goes to IBM Granite 4 running locally through Ollama (IBM watsonx.ai is supported as well). Granite decides whether it is a dark pattern, explains it in one plain sentence, and writes the verdict. Guards check every sentence: no claim that was not measured, and no word that accuses the shop.
+In this step: each short suspect snippet, with its measurements, goes to IBM Granite 4 running locally through Ollama (IBM watsonx.ai is supported as well). Granite decides whether it is a dark pattern, explains it in one plain sentence, and writes the verdict. Guards check every sentence: no number that was not measured, and no word that accuses the shop.
 
 **Step 4: Show the proof**
 In this step: each issue is outlined on the page with a numbered marker. The panel shows the Trust Score (the average of every area checked: site, trackers, pressure, price, reviews, delivery), the evidence for each finding, and a "Before you buy" list. If the shopper wants to act, one button prepares a report for the FTC, Citizens Advice or the ICO.
@@ -76,7 +76,7 @@ Measurement first, AI second. Code proves what can be proven. IBM Granite 4 (`gr
 
 **Quality**
 
-588 unit tests and 141 browser tests, all passing, run in real Chrome against the Demo Shop. The demo video uses the Demo Shop, a test store built with known patterns, so that every feature can be shown repeatably and no real company is named.
+589 unit tests and 141 browser tests, all passing, run in real Chrome against the Demo Shop. The demo video uses the Demo Shop, a test store built with known patterns, so that every feature can be shown repeatably and no real company is named.
 
 **Links**
 

@@ -113,7 +113,9 @@ export function reportFacts(input: ReportInput): string[] {
     );
   }
   for (const r of input.reviews) facts.push(`Reviews: ${r}.`);
-  return facts.slice(0, 15).map((f) => f.slice(0, 300));
+  // [Ember, 10 Dec 2026] Each sentence once: two added fees carry the same one, and
+  // Granite wrote of "another item" when it read it twice.
+  return [...new Set(facts)].slice(0, 15).map((f) => f.slice(0, 300));
 }
 
 /** The page's words without emoji or decoration, for quoting in a report. */

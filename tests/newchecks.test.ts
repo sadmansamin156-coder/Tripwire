@@ -417,6 +417,19 @@ describe('the evidence pack', () => {
     expect(isUsableSummary(plainSummary(facts), facts)).toBe(true);
   });
 
+  // [Ember, 10 Dec 2026] Found on the demo's checkout: two fees, one sentence, sent twice.
+  it('sends a repeated measurement once and refuses a guess at intent', () => {
+    const one = input();
+    const facts = reportFacts({ ...one, findings: [...one.findings, ...one.findings] });
+    expect(facts).toEqual(reportFacts(one));
+    expect(
+      isUsableSummary(
+        'I visited the website and saw that further charges were added covertly at the final stage.',
+        facts,
+      ),
+    ).toBe(false);
+  });
+
   it('finds the report address beside the classify one', () => {
     expect(reportUrl('http://localhost:3001/classify')).toBe('http://localhost:3001/report');
     expect(reportUrl('https://proxy.example/api')).toBe('https://proxy.example/api/report');

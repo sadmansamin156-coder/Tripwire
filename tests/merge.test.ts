@@ -273,6 +273,33 @@ describe('merge()', () => {
     ]);
     expect(result.findings).toHaveLength(0);
   });
+
+  // [Ember, 10 Dec 2026] Recording the demo, Granite wrote "suggesting fake scarcity".
+  it("sets aside a sentence that calls something fake, for the device's own", () => {
+    const candidates: Candidate[] = [
+      {
+        id: 'c1',
+        pattern: 'false_scarcity',
+        text: '21 people are viewing this',
+        context: '',
+        evidence: [],
+        proof: false,
+        heuristicScore: 0.6,
+        el: fakeEl,
+      },
+    ];
+    const result = merge(candidates, [
+      {
+        id: 'c1',
+        pattern: 'false_scarcity',
+        isDarkPattern: true,
+        confidence: 0.8,
+        explanation: 'This viewer count suggests fake scarcity to rush you.',
+      },
+    ]);
+    expect(result.findings[0]?.explanation).not.toMatch(/fake/i);
+    expect(result.findings[0]?.explanation).toBe(FALLBACK_EXPLANATIONS.false_scarcity);
+  });
 });
 
 // [Ember, 30 Nov 2026] Proof measurements in plain words, for the row tooltip.

@@ -514,3 +514,8 @@ npm run e2e        → 84 passed
   - Left: zod's advisory (memory on oversized collections) is bounded by the helper's body-size limit; the fix is a major upgrade, not done on deadline day. The critical and high advisories in vitest and vite are test tools and never ship.
   - Proof: lint and typecheck clean; **587 unit tests**; the whole browser suite on the fixed build, alone: **141 passed, none failed**.
   - Not tested: a real single-page shop by hand; a screen reader working the panel.
+- **Found while recording the demo video, 10 Dec** (`merge.ts`, `tests/merge.test.ts`, `tests/fieldfixes.test.ts`). Written by Ember.
+  - On the Demo Shop, IBM Granite explained a finding as "suggesting fake scarcity". Tripwire states what it measured and never calls a shop fake, a scam, a fraud, illegal, lying or deliberate; the verdict and the report already kept to that, but a finding's one-line explanation did not. A Granite sentence with such a word is now set aside and the finding shows Tripwire's own sentence for it.
+  - One older test fed Granite "…so it is fake." for a proven timer reset and expected it shown. Its sample now reads "…so its deadline is not real."; what it tests (a proven reset may say "restarts", at High) is unchanged.
+  - Proof: lint and typecheck clean; **588 unit tests** (the new one fails with the guard taken out); the whole browser suite on this build, alone: **141 passed, none failed** (13.0 m).
+  - Not tested: every way Granite might word an accusation without these words; the list is the words seen and the words the house rules forbid.

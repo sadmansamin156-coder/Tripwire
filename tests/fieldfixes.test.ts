@@ -135,7 +135,8 @@ describe('merge: claims only what was measured', () => {
     });
     const [f] = merge(
       [c],
-      [yes('c1', 'fake_urgency', 'This timer restarts when you reload, so it is fake.')],
+      // [Ember, 10 Dec 2026] No "fake" in the sample: merge now sets such sentences aside.
+      [yes('c1', 'fake_urgency', 'This timer restarts when you reload, so its deadline is not real.')],
     ).findings;
     expect(f?.band).toBe('high');
     expect(f?.explanation).toMatch(/restarts/);

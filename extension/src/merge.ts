@@ -193,6 +193,12 @@ function wrongMechanism(candidate: Candidate, explanation: string): boolean {
   return false;
 }
 
+/** [Ember, 10 Dec 2026] Recording the demo: Granite wrote "suggesting fake scarcity".
+ *  Tripwire says what it measured, never what a shop is: a sentence with one of these
+ *  words is set aside for the device's own, as the verdict and the report already are. */
+const UNSAID =
+  /\b(fake\w*|scam\w*|fraud\w*|illegal\w*|unlawful\w*|malware|pirat\w*|deliberately|intentionally|lie[sd]?|lying)\b/i;
+
 /** Granite sometimes answers "yes" and then explains why it is not a trick
  *  ("No countdown is present…"). The words win over the flag. */
 const DENIAL =
@@ -384,6 +390,7 @@ export function merge(
     // that counted down honestly. A reload claim needs a reload measurement.
     if (RELOAD_CLAIM.test(explanation) && !measuredOnReload(candidate)) explanation = '';
     if (wrongMechanism(candidate, explanation)) explanation = '';
+    if (UNSAID.test(explanation)) explanation = '';
     if (explanation === '') explanation = fallbackFor(candidate);
 
     const shown =

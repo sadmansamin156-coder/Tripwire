@@ -519,3 +519,12 @@ npm run e2e        → 84 passed
   - One older test fed Granite "…so it is fake." for a proven timer reset and expected it shown. Its sample now reads "…so its deadline is not real."; what it tests (a proven reset may say "restarts", at High) is unchanged.
   - Proof: lint and typecheck clean; **588 unit tests** (the new one fails with the guard taken out); the whole browser suite on this build, alone: **141 passed, none failed** (13.0 m).
   - Not tested: every way Granite might word an accusation without these words; the list is the words seen and the words the house rules forbid.
+
+## Ember: the project page and the slides, 10 Dec
+
+[Ember, 10 Dec 2026] No product code changed.
+
+- Built: the text for the BeMyApp page (`docs/project-page.md`), a 12-slide deck, and its PDF. About, Issue and solution, How it works, More Info and Presentation are filled in and saved.
+- Proof: the page shows 67% complete with those sections saved. The PDF has 12 pages; every slide was rendered and looked at.
+- Not done: the video link, the certificate and Publish are Samin's.
+- Found, not fixed: two hidden fees carry the same measured sentence, so the report sends it to Granite twice. In the demo video Granite's summary then speaks of "another item", which was never measured.
